@@ -1,0 +1,15 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Local secrets (none are needed by this prototype)
+.env
+.env.*
+*.pem
+*.key
+
+# Logs
+*.log
