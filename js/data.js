@@ -31,10 +31,11 @@
     plan: { status: "active", period: "yearly", locations: 2, renews: NOW + 211 * DAY, emailPack: "p10" },
     googleReviewUrl: "https://g.page/r/demo-cafe-zellige/review",
     createdAt: NOW - 230 * DAY,
+    setup: null,               // null = setup finished; an object = "finish setup" checklist after sign-up
   };
 
   const locations = [
-    { id: "loc_maarif", name: "Maârif", address: "12 rue Ibnou Mounir, Casablanca", staff: 3, active: true, nfc: true },
+    { id: "loc_maarif", name: "Maârif", address: "12 rue Ibnou Mounir, Casablanca", staff: 3, active: true, nfc: true, nfcCode: "zellige-maarif", nfcWritten: NOW - 150 * DAY },
     { id: "loc_gauthier", name: "Gauthier", address: "48 bd d'Anfa, Casablanca", staff: 2, active: true, nfc: false },
   ];
 
@@ -46,6 +47,7 @@
     { id: "st_5", name: "Hajar Lahlou", email: "hajar@cafe-zellige.demo", role: "cashier", location: "Gauthier", status: "invited", pin: "—", lastSeen: null, avatar: "HL" },
   ];
 
+  // Google reviews are asked for, never rewarded (Google's review policy forbids incentives).
   const program = {
     type: "points",            // "points" | "stamps"
     earnRate: 1,               // points ...
@@ -54,7 +56,6 @@
     stampsGoal: 9,
     welcomeBonus: 10,
     referralBonus: 30,
-    reviewBonus: 15,
     birthdayBonus: 25,
     expiryMonths: 12,
     status: "active",
@@ -68,61 +69,69 @@
     { id: "rw_5", title: "Mug collector", desc: "Le mug Zellige en céramique de Safi.", cost: 700, emoji: "🫖", active: false, limit: "Stock : 12", redeemed: 6 },
   ];
 
-  /* ---------- Customers + transactions ---------- */
-  const customers = [];
-  const transactions = [];
-  const staffCashiers = ["Salma Ouazzani", "Omar Tazi", "Yassine Berrada"];
-  for (let i = 0; i < 132; i++) {
-    const fn = first[(i * 7) % first.length];
-    const joined = NOW - int(3, 225) * DAY;
-    const visits = int(1, 38);
-    const lastVisit = Math.max(joined, NOW - int(0, 75) * DAY - int(0, 20) * 3600e3);
-    const c = {
-      id: "cu_" + (i + 1),
-      code: code(),
-      name: fn + " " + pick(last),
-      email: fn.toLowerCase().replace(/[^a-z]/g, "") + "•••@gmail.com",
-      phone: "+212 6 •• •• " + int(10, 99) + " " + int(10, 99),
-      joined, lastVisit, visits,
-      points: 0, lifetime: 0, spent: 0,
-      wallet: pick(["apple", "apple", "google", "google", "web"]),
-      location: rnd() > .35 ? "Maârif" : "Gauthier",
-      consentMarketing: rnd() > .22,
-      birthday: rnd() > .5 ? `${int(1, 28)}/${int(1, 12)}` : null,
-      referrals: rnd() > .8 ? int(1, 4) : 0,
-      reviewed: rnd() > .6,
-    };
-    // build a history
-    let t = joined, bal = 0;
-    const push = (type, pts, amount, note, at) => {
-      bal += pts; c.points = bal; if (pts > 0) c.lifetime += pts;
-      transactions.push({ id: "tx_" + (transactions.length + 1), ref: "R" + (100000 + transactions.length), customerId: c.id, type, points: pts, amount, note, staff: type === "welcome" || type === "referral" || type === "review" ? "Automatique" : pick(staffCashiers), location: c.location, at, status: "ok" });
-    };
-    push("welcome", program.welcomeBonus, 0, "Bonus de bienvenue", t);
-    const step = (lastVisit - joined) / Math.max(1, visits);
-    for (let v = 0; v < visits; v++) {
-      t = joined + step * (v + 1) + int(0, 3) * 3600e3;
-      const amount = int(22, 180);
-      c.spent += amount;
-      push("earn", Math.floor(amount / program.earnPer) * program.earnRate, amount, "Achat en caisse", t);
-      if (bal >= 60 && rnd() > .72) {
-        const r = rewards.filter((x) => x.cost <= bal && x.active).sort((a, b) => b.cost - a.cost)[0];
-        if (r) push("redeem", -r.cost, 0, r.title, t + 60e3);
+  /* ---------- Customers + transactions (one generator, used by both demo businesses) ---------- */
+  function makeCustomers({ count, prog, rews, cashiers, locs, minAmount, maxAmount, maxVisits, idPrefix, codePrefix }) {
+    const customers = [], transactions = [];
+    const stamps = prog.type === "stamps";
+    for (let i = 0; i < count; i++) {
+      const fn = first[(i * 7) % first.length];
+      const joined = NOW - int(3, 225) * DAY;
+      const visits = int(1, maxVisits);
+      const lastVisit = Math.max(joined, NOW - int(0, 75) * DAY - int(0, 20) * 3600e3);
+      const c = {
+        id: idPrefix + (i + 1),
+        code: code(codePrefix),
+        name: fn + " " + pick(last),
+        email: fn.toLowerCase().replace(/[^a-z]/g, "") + "•••@gmail.com",
+        phone: "+212 6 •• •• " + int(10, 99) + " " + int(10, 99),
+        joined, lastVisit, prevVisit: null, visits,
+        points: 0, lifetime: 0, spent: 0,
+        wallet: pick(["apple", "apple", "google", "google", "web"]),
+        location: rnd() > .35 || !locs[1] ? locs[0] : locs[1],
+        consentMarketing: rnd() > .22,
+        birthday: rnd() > .5 ? `${int(1, 28)}/${int(1, 12)}` : null,
+        referrals: rnd() > .8 ? int(1, 3) : 0,
+        reviewed: rnd() > .6,
+        source: pick(["qr", "qr", "nfc", "nfc", "pos", "import"]),
+      };
+      // History. A change can never take the balance below zero, so every
+      // transaction records the change that really happened (balance = sum of transactions).
+      let t = joined, bal = 0;
+      const push = (type, pts, amount, note, at) => {
+        const real = Math.max(pts, -bal); bal += real; c.points = bal; if (real > 0) c.lifetime += real;
+        transactions.push({ id: "tx_" + idPrefix + (transactions.length + 1), ref: "R" + (codePrefix === "H" ? 100000 : 500000) + transactions.length, customerId: c.id, type, points: real, amount, note, staff: type === "welcome" || type === "referral" ? "Automatique" : pick(cashiers), location: c.location, at, status: "ok" });
+      };
+      push("welcome", prog.welcomeBonus, 0, "Bonus de bienvenue", t);
+      const step = (lastVisit - joined) / Math.max(1, visits);
+      for (let v = 0; v < visits; v++) {
+        t = joined + step * (v + 1) + int(0, 3) * 3600e3;
+        const amount = int(minAmount, maxAmount);
+        c.spent += amount;
+        if (v === visits - 1) c.prevVisit = joined + step * v;
+        push("earn", stamps ? 1 : Math.floor(amount / prog.earnPer) * prog.earnRate, amount, "Achat en caisse", t);
+        const cheapest = Math.min(...rews.filter((x) => x.active).map((x) => x.cost));
+        if (bal >= cheapest && rnd() > (stamps ? .45 : .72)) {
+          const r = rews.filter((x) => x.cost <= bal && x.active).sort((a, b) => b.cost - a.cost)[0];
+          if (r) push("redeem", -r.cost, 0, r.title, t + 60e3);
+        }
       }
+      if (c.referrals) push("referral", prog.referralBonus * c.referrals, 0, `Parrainage ×${c.referrals}`, joined + 9 * DAY);
+      if (i % 11 === 3) push("refund", stamps ? -1 : -int(2, 6), -int(20, 60), "Remboursement achat", lastVisit - 3600e3);
+      if (i % 13 === 5) push("adjust", stamps ? -1 : -5, 0, "Correction erreur de saisie", lastVisit - 7200e3);
+      customers.push(c);
     }
-    if (c.reviewed) push("review", program.reviewBonus, 0, "Bonus avis Google", joined + 2 * DAY);
-    if (c.referrals) push("referral", program.referralBonus * c.referrals, 0, `Parrainage ×${c.referrals}`, joined + 9 * DAY);
-    if (i % 11 === 3) push("refund", -int(2, 6), -int(20, 60), "Remboursement achat", lastVisit - 3600e3);
-    if (i % 13 === 5) push("adjust", -5, 0, "Correction erreur de saisie", lastVisit - 7200e3);
-    customers.push(c);
+    return { customers, transactions };
   }
+
+  const { customers, transactions } = makeCustomers({ count: 132, prog: program, rews: rewards, cashiers: ["Salma Ouazzani", "Omar Tazi", "Yassine Berrada"], locs: ["Maârif", "Gauthier"], minAmount: 22, maxAmount: 180, maxVisits: 38, idPrefix: "cu_", codePrefix: "H" });
   // A few named "hero" customers used in demos
   customers[0].name = "Yasmine Benali";
   if (customers[0].points < 145) { // keep balances = sum of transactions (audit rule)
     const diff = 145 - customers[0].points;
-    transactions.push({ id: "tx_" + (transactions.length + 1), ref: "R" + (100000 + transactions.length), customerId: customers[0].id, type: "earn", points: diff, amount: diff * program.earnPer, note: "Achat en caisse", staff: "Salma Ouazzani", location: "Maârif", at: NOW - 2 * DAY, status: "ok" });
-    customers[0].points = 145; customers[0].lifetime += diff; customers[0].spent += diff * program.earnPer; customers[0].visits += 1; customers[0].lastVisit = NOW - 2 * DAY;
+    transactions.push({ id: "tx_cu_hero", ref: "R199999", customerId: customers[0].id, type: "earn", points: diff, amount: diff * program.earnPer, note: "Achat en caisse", staff: "Salma Ouazzani", location: "Maârif", at: NOW - 2 * DAY, status: "ok" });
+    customers[0].points = 145; customers[0].lifetime += diff; customers[0].spent += diff * program.earnPer; customers[0].visits += 1; customers[0].prevVisit = customers[0].lastVisit; customers[0].lastVisit = NOW - 2 * DAY;
   }
+  customers[0].birthday = "14/3";
   customers[1].name = "Mehdi El Fassi";
   customers[2].name = "Salma Kettani";
 
@@ -141,14 +150,44 @@
     { id: "au_near", name: "Récompense presque débloquée", desc: "Quand il manque moins de 20 % des points.", channel: "push", on: true, stat: "41 % reviennent sous 7 j" },
     { id: "au_inactive", name: "Relance des clients absents", desc: "Après 30 jours sans visite, avec un bonus de 10 pts.", channel: "push + email", on: true, stat: "18 % reviennent" },
     { id: "au_birthday", name: "Anniversaire", desc: "Le jour J, 25 points offerts.", channel: "email", on: true, stat: "62 % d'ouverture" },
-    { id: "au_review", name: "Invitation à laisser un avis", desc: "Après la 3e visite. Bonus versé que l'avis soit positif ou non.", channel: "push", on: true, stat: "74 nouveaux avis" },
+    { id: "au_review", name: "Invitation à laisser un avis Google", desc: "Après la 3e visite, un lien vers votre fiche Google. Aucune récompense n'est liée à l'avis (règle Google).", channel: "push", on: true, stat: "74 nouveaux avis" },
     { id: "au_nearby", name: "Notification à proximité", desc: "La carte s'affiche sur l'écran verrouillé près de la boutique (≈ 100 m).", channel: "wallet", on: false, stat: "Nécessite la géoloc. du pass" },
   ];
+
+  /* ---------- Second demo business: a 10-stamp card (same owner account) ---------- */
+  const barberProgram = { type: "stamps", earnRate: 1, earnPer: 10, minPurchase: 50, stampsGoal: 10, welcomeBonus: 1, referralBonus: 1, birthdayBonus: 1, expiryMonths: 12, status: "active" };
+  const barberRewards = [
+    { id: "rb_1", title: "Coupe offerte", desc: "Coupe classique ou dégradé, au choix.", cost: 10, emoji: "✂️", active: true, limit: "1 / visite", redeemed: 0 },
+    { id: "rb_2", title: "Soin barbe offert", desc: "Taille, serviette chaude et huile.", cost: 6, emoji: "🧔", active: true, limit: "1 / visite", redeemed: 0 },
+  ];
+  const barberGen = makeCustomers({ count: 64, prog: barberProgram, rews: barberRewards, cashiers: ["Anas Lahlou", "Reda Kabbaj"], locs: ["Agdal"], minAmount: 60, maxAmount: 160, maxVisits: 24, idPrefix: "cb_", codePrefix: "B" });
+  const bc = barberGen.customers;
+  bc[0].name = "Youssef Amrani";
+  if (bc[0].points !== 7) { const diff = 7 - bc[0].points; barberGen.transactions.push({ id: "tx_cb_hero", ref: "R599999", customerId: bc[0].id, type: "adjust", points: diff, amount: 0, note: "Reprise de la carte papier (tampons existants)", staff: "Nadia El Amrani", location: "Agdal", at: NOW - 20 * DAY, status: "ok" }); bc[0].points = 7; if (diff > 0) bc[0].lifetime += diff; }
+  bc[0].lastVisit = NOW - 3 * DAY;
+  barberGen.transactions.forEach((t) => { if (t.type === "redeem") { const r = barberRewards.find((x) => x.title === t.note); if (r) r.redeemed++; } });
+  barberGen.transactions.sort((a, b) => b.at - a.at);
+  const barber = {
+    business: { id: "biz_barber", name: "Atlas Barber Club", category: "barber", city: "Rabat", color: "#1C1B1A", accent: "#E9C46A", logo: "AB", email: "contact@atlas-barber.demo", phone: "+212 5 37 00 00 00", address: "7 avenue de France, Agdal, Rabat", owner: "Nadia El Amrani", plan: { status: "active", period: "monthly", locations: 1, renews: NOW + 18 * DAY, emailPack: "" }, googleReviewUrl: "https://g.page/r/demo-atlas-barber/review", createdAt: NOW - 120 * DAY, setup: null },
+    locations: [{ id: "loc_agdal", name: "Agdal", address: "7 avenue de France, Rabat", staff: 3, active: true, nfc: true, nfcCode: "atlas-agdal", nfcWritten: NOW - 100 * DAY }],
+    staff: [
+      { id: "sb_1", name: "Nadia El Amrani", email: "nadia@cafe-zellige.demo", role: "owner", location: "Toutes", status: "active", pin: "••••", lastSeen: NOW - 26 * 3600e3, avatar: "NA" },
+      { id: "sb_2", name: "Anas Lahlou", email: "anas@atlas-barber.demo", role: "cashier", location: "Agdal", status: "active", pin: "••••", lastSeen: NOW - 50 * 60e3, avatar: "AL" },
+      { id: "sb_3", name: "Reda Kabbaj", email: "reda@atlas-barber.demo", role: "manager", location: "Agdal", status: "active", pin: "••••", lastSeen: NOW - 4 * 3600e3, avatar: "RK" },
+    ],
+    program: barberProgram, rewards: barberRewards, customers: bc, transactions: barberGen.transactions,
+    campaigns: [
+      { id: "cb_cp1", name: "Un tampon doublé ce mardi", channel: "push", audience: "Tous les clients", sent: 48, opened: 39, returned: 14, status: "sent", at: NOW - 6 * DAY },
+      { id: "cb_cp2", name: "Votre coupe offerte vous attend", channel: "push", audience: "Proches d'une récompense", sent: 0, opened: 0, returned: 0, status: "automatic", at: NOW },
+    ],
+    automations: automations.map((a) => ({ ...a, stat: a.id === "au_review" ? "21 nouveaux avis" : a.stat })),
+    apiKeys: [], invoices: [{ id: "FAC-2026-0302", date: NOW - 12 * DAY, label: "Mensuel · 1 point de vente", amount: 397, status: "paid" }],
+  };
 
   /* ---------- Demo cards for the marketing page & card gallery ---------- */
   const showcase = [
     { id: "pharma", name: "Pharmacie Al Amal", cat: "Pharmacie", color: "#0F6B4F", accent: "#9BE7C4", logo: "✚", points: 45, toNext: 55, since: "juin 2026", code: "H-6H4BSM", reward: "Trousse soin offerte", img: "pharma" },
-    { id: "barber", name: "Atlas Barber Club", cat: "Barbier", color: "#1C1B1A", accent: "#E9C46A", logo: "AB", points: 85, toNext: 15, since: "août 2026", code: "H-GGUHY8", reward: "Coupe offerte", img: "barber", stamps: 8, goal: 10 },
+    { id: "barber", name: "Atlas Barber Club", cat: "Barbier", color: "#1C1B1A", accent: "#E9C46A", logo: "AB", points: 7, toNext: 3, since: "août 2026", code: bc[0].code, reward: "Coupe offerte", img: "barber", stamps: 7, goal: 10 },
     { id: "nails", name: "Studio Rosa Nails", cat: "Ongles", color: "#5B2A4E", accent: "#F4B6D2", logo: "RN", points: 120, toNext: 30, since: "octobre 2026", code: "H-ZBSQUC", reward: "Pose semi offerte", img: "nails" },
     { id: "burger", name: "Burger Médina", cat: "Restaurant", color: "#B3261E", accent: "#FFD166", logo: "BM", points: 6, toNext: 4, since: "mars 2026", code: "H-BM42KQ", reward: "Menu offert", img: "burger", stamps: 6, goal: 10 },
     { id: "cafe", name: "Café Zellige", cat: "Coffee shop", color: "#8A3B12", accent: "#F6C27A", logo: "CZ", points: 145, toNext: 15, since: "mai 2026", code: customers[0].code, reward: "Café offert", img: "cafe" },
@@ -169,6 +208,7 @@
     };
   });
   platformBusinesses[0].customers = customers.length; platformBusinesses[0].locations = 2; platformBusinesses[0].period = "yearly";
+  Object.assign(platformBusinesses[2], { status: "active", customers: bc.length, locations: 1, period: "monthly", city: "Rabat", category: "barber", owner: "Nadia El Amrani" });
 
   const tickets = [
     { id: "T-1042", biz: "Burger Médina", subject: "La carte ne s'ajoute pas sur un Xiaomi", prio: "high", status: "open", at: NOW - 2 * 3600e3 },
@@ -201,6 +241,6 @@
     { id: "FAC-2026-0291", date: NOW - 1 * DAY, label: "Pack +10 000 emails", amount: 200, status: "due" },
   ];
 
-  window.SEED = { business, locations, staff, program, rewards, customers, transactions, campaigns, automations, showcase, platformBusinesses, tickets, audit, apiKeys, invoices, NOW, DAY };
+  window.SEED = { business, locations, staff, program, rewards, customers, transactions, campaigns, automations, showcase, platformBusinesses, tickets, audit, apiKeys, invoices, NOW, DAY, tenantId: "biz_zellige", tenants: { biz_barber: barber } };
   window.makeCode = code;
 })();

@@ -164,16 +164,25 @@
     if (!io) io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); if (e.target.dataset.count) countUp(e.target); io.unobserve(e.target); } }), { threshold: .14, rootMargin: "0px 0px -6% 0px" });
     $$(".rv, .split-line, [data-count], .reveal-group", root).forEach((el) => io.observe(el));
   }
+  // Counters animate, but always end on the exact value: if the tab is hidden or the
+  // animation is cut short, a timer writes the final number (no more "131" vs "132").
+  const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   function countUp(el) {
     const to = parseFloat(el.dataset.count), dec = +(el.dataset.dec || 0), pre = el.dataset.pre || "", suf = el.dataset.suf || "", dur = +(el.dataset.dur || 1400);
+    const fmt = (v) => pre + (dec ? v.toFixed(dec).replace(".", ",") : num(Math.round(v))) + suf;
+    if (reduced() || document.hidden) { el.textContent = fmt(to); return; }
     const t0 = performance.now();
-    const step = (t) => { const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 4), v = to * e; el.textContent = pre + (dec ? v.toFixed(dec).replace(".", ",") : num(v)) + suf; if (p < 1) requestAnimationFrame(step); };
+    const step = (t) => { const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 4); el.textContent = fmt(p >= 1 ? to : to * e); if (p < 1) requestAnimationFrame(step); };
     requestAnimationFrame(step);
+    setTimeout(() => (el.textContent = fmt(to)), dur + 150);
   }
   function tween(el, to, fmt = num, dur = 600) {
-    const from = parseFloat(el.dataset.v || 0); el.dataset.v = to; const t0 = performance.now();
-    const step = (t) => { const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3); el.textContent = fmt(from + (to - from) * e); if (p < 1) requestAnimationFrame(step); };
+    const from = parseFloat(el.dataset.v || 0); el.dataset.v = to;
+    if (reduced() || document.hidden) { el.textContent = fmt(to); return; }
+    const t0 = performance.now();
+    const step = (t) => { const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3); el.textContent = fmt(p >= 1 ? to : from + (to - from) * e); if (p < 1) requestAnimationFrame(step); };
     requestAnimationFrame(step);
+    setTimeout(() => (el.textContent = fmt(to)), dur + 150);
   }
   // 3D tilt intentionally disabled: cards stay flat, like real wallet passes.
   function tilt(el, strength = 10) {
@@ -226,6 +235,7 @@
   };
   const photo = (key, w = 600, h = 240) => { const id = PHOTOS[key] || key; return id && id.startsWith("photo-") ? `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&h=${h}&q=70` : ""; };
   function walletCard(d, opts = {}) {
+    if (/\bwc-google\b/.test(opts.cls || "")) return googleCard(d, opts);
     const stampsMode = d.stamps != null && d.goal;
     const src = d.photo || (d.img ? photo(d.img) : "");
     const img = src ? `<img class="wc-img" src="${esc(src)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : `<div class="wc-img wc-img-plain" style="background:linear-gradient(135deg, ${d.color}, ${shade(d.color, -30)})"></div>`;
@@ -237,12 +247,57 @@
       <div class="wc-hero">${img}${big}</div>
       <div class="wc-fields">
         <div><small>${d.customer ? "MEMBRE" : "CODE CLIENT"}</small><b>${esc(d.customer || d.code || "H-XXXXXX")}</b></div>
-        <div><small>${stampsMode ? "PROCHAINE" : "IL VOUS MANQUE"}</small><b>${stampsMode ? esc(d.reward || "Récompense") : (d.toNext != null ? num(d.toNext) + " pts" : "—")}</b></div>
+        <div><small>${stampsMode ? "PROCHAINE" : "IL VOUS MANQUE"}</small><b>${stampsMode ? esc(d.reward || "Récompense") : (d.toNext ? num(d.toNext) + " pts" : d.ready ? "Prête 🎁" : "—")}</b></div>
         <div><small>DEPUIS</small><b>${esc(d.since || "aujourd'hui")}</b></div>
       </div>
       ${opts.noQr ? "" : `<div class="wc-qr">${qr(d.code || d.name || "x", opts.qrSize || 92)}<small>${d.customer ? esc(d.code) : "Votre carte de fidélité"}</small></div>`}
+      ${opts.info ? `<span class="wc-info" aria-hidden="true">i</span>` : ""}
       <span class="wc-shine" aria-hidden="true"></span>
     </div>`;
+  }
+
+  /* Google Wallet loyalty pass: issuer row, program title, two fields, barcode, hero image at the bottom. */
+  function googleCard(d, opts = {}) {
+    const stampsMode = d.stamps != null && d.goal;
+    const src = d.photo || (d.img ? photo(d.img, 600, 220) : "");
+    const extra = (opts.cls || "").replace(/\bwc-google\b/, "");
+    return `<div class="wcard gcard ${extra}" style="--c:${d.color};--a:${d.accent || "#F85B04"}">
+      <div class="gc-top"><span class="gc-logo">${d.logoImg ? `<img src="${d.logoImg}" alt="">` : esc(d.logo || "★")}</span><span class="gc-issuer">${esc(d.name || "Votre commerce")}</span></div>
+      <div class="gc-title">${esc(d.program || "Carte de fidélité")}</div>
+      <div class="gc-rows"><div><small>${stampsMode ? "Tampons" : "Points"}</small><b>${stampsMode ? `${d.stamps} / ${d.goal}` : `<span class="wc-pts" ${opts.count ? `data-count="${d.points}"` : ""}>${opts.count ? 0 : num(d.points)}</span>`}</b></div>
+        ${d.ready ? `<div><small>Récompense prête 🎁</small><b>${esc(d.ready)}</b></div>` : `<div><small>Prochaine récompense</small><b>${d.toNext ? `${esc(d.reward || "")} · encore ${num(d.toNext)}` : esc(d.reward || "Récompense")}</b></div>`}</div>
+      ${stampsMode ? `<div class="gc-stamps">${Array.from({ length: d.goal }, (_, i) => `<i class="${i < d.stamps ? "on" : ""}"></i>`).join("")}</div>` : ""}
+      ${opts.noQr ? "" : `<div class="gc-qr">${qr(d.code || d.name || "x", opts.qrSize || 92)}</div><div class="gc-id">${d.customer ? `<b>${esc(d.customer)}</b>` : ""}<span>${esc(d.code || "H-XXXXXX")}</span></div>`}
+      ${src ? `<div class="gc-hero"><img src="${esc(src)}" alt="" loading="lazy" decoding="async" onerror="this.parentElement.remove()"></div>` : ""}
+    </div>`;
+  }
+
+  /* Back of the pass (what the customer sees after tapping "i" in Apple Wallet / "Détails" in Google Wallet). */
+  function cardBack(d, info = {}, opts = {}) {
+    const rows = [
+      ["Comment ça marche", info.rule],
+      ["Récompenses", info.rewards],
+      ["Bonus", info.bonus],
+      ["Adresse", info.address],
+      ["Votre avis compte", info.review],
+      ["Mises à jour", "Votre solde se met à jour automatiquement après chaque passage. Les messages s'affichent sur l'écran verrouillé."],
+      ["Conditions", info.terms],
+      ["Contact", info.contact],
+    ].filter((r) => r[1]);
+    return `<div class="wcard wback ${opts.cls || ""}" style="--c:${d.color}">
+      <div class="wb-head"><span class="wc-logo">${d.logoImg ? `<img src="${d.logoImg}" alt="">` : esc(d.logo || "★")}</span><b>${esc(d.name || "Votre commerce")}</b><span class="wb-ok">${opts.google ? "Détails" : "OK"}</span></div>
+      <div class="wb-switch"><span>Mises à jour automatiques</span><i class="on"></i></div>
+      ${rows.map(([k, v]) => `<div class="wb-row"><small>${k}</small><p>${v}</p></div>`).join("")}
+      <p class="wb-foot">Carte émise par ${esc(d.name || "")} · propulsée par ${esc(CONFIG.brand.name)}</p>
+    </div>`;
+  }
+
+  /* "3/1" or "3 janvier" → "3 janvier" (birthday without the year). */
+  function bday(v) {
+    if (!v) return "";
+    const m = String(v).match(/^(\d{1,2})\/(\d{1,2})$/);
+    if (!m) return String(v);
+    return new Date(2000, +m[2] - 1, +m[1]).toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
   }
   function shade(hex, pct) {
     const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
@@ -250,5 +305,5 @@
     return "#" + [f(r), f(g), f(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
   }
 
-  window.UI = { $, $$, esc, icon, num, money, date, dateTime, monthYear, ago, initials, avatar, toast, modal, confirmDialog, validate, isEmail, qr, areaChart, barChart, donut, spark, reveals, countUp, tween, tilt, magnetic, confetti, seg, rangeFill, logo, walletCard, shade, photo };
+  window.UI = { $, $$, esc, icon, num, money, date, dateTime, monthYear, ago, initials, avatar, toast, modal, confirmDialog, validate, isEmail, qr, areaChart, barChart, donut, spark, reveals, countUp, tween, tilt, magnetic, confetti, seg, rangeFill, logo, walletCard, googleCard, cardBack, bday, shade, photo };
 })();

@@ -26,6 +26,7 @@
       case "app": return need(["owner", "manager"], "dashboard", { section: seg[1] || "overview", id: seg[2], ...q });
       case "pos": return { page: "pos", params: q };
       case "c": return { page: "card", params: { code: seg[1], ...q } };
+      case "j": return { page: "join", params: { slug: seg[1], ...q } };
       case "cartes": return { page: "gallery", params: q };
       case "admin": return need(["admin"], "admin", { section: seg[1] || "overview", id: seg[2], ...q });
       case "legal": return { page: "legal", params: { id: seg[1] } };
@@ -35,7 +36,7 @@
   function render() {
     const r = parse(), { page, params } = resolve(r);
     const P = Pages[page] || Pages.notfound;
-    const key = page + ":" + (params.section || "") + ":" + (params.id || "") + ":" + (params.code || "");
+    const key = page + ":" + (params.section || "") + ":" + (params.id || "") + ":" + (params.code || "") + ":" + (params.step || "");
     if (cleanup) { try { cleanup(); } catch (e) { console.error(e); } cleanup = null; }
     document.body.dataset.page = page;
     root.innerHTML = P.render(params);

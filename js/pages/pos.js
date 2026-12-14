@@ -13,6 +13,7 @@
   const me = () => S().staff.find((x) => x.id === st.staffId && x.status === "active");
   const canManage = () => { const m = me(); return m && m.role !== "cashier"; };
   const opts = () => ({ staff: me().name, location: st.loc });
+  const U = (n) => Store.unit(n);
 
   /* ---------------- PIN screen ---------------- */
   function pinView() {
@@ -20,7 +21,7 @@
     return `<div class="pin-screen"><div class="pin-box">
       <a href="#/">${UI.logo(true)}</a><p class="hand" style="font-family:var(--f-hand);font-size:26px;color:var(--orange);margin:0">Bonne journée à la caisse</p>
       <h1 class="display">Qui encaisse ?</h1>
-      <div class="pin-staff">${staff.map((m, i) => `<button data-s="${m.id}" class="${i === (staff.length > 2 ? 2 : 0) ? "on" : ""}">${avatar(m.name, 44)}<span>${esc(m.name.split(" ")[0])}</span><small class="tiny" style="opacity:.55">${m.role === "cashier" ? "Caisse" : m.role === "manager" ? "Responsable" : "Propriétaire"}</small></button>`).join("")}</div>
+      <div class="pin-staff">${staff.map((m, i) => `<button data-s="${m.id}" class="${i === Math.max(0, staff.findIndex((x) => x.role === "cashier")) ? "on" : ""}">${avatar(m.name, 44)}<span>${esc(m.name.split(" ")[0])}</span><small class="tiny" style="opacity:.55">${m.role === "cashier" ? "Caisse" : m.role === "manager" ? "Responsable" : "Propriétaire"}</small></button>`).join("")}</div>
       <div class="pin-dots" id="dots">${"<i></i>".repeat(4)}</div>
       <p class="tiny" id="pin-msg" style="color:rgba(255,255,255,.55);margin:0">Code PIN de démonstration : <b style="color:#fff">${DEMO_PIN}</b></p>
       <div class="keypad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button data-k="${n}">${n}</button>`).join("")}<button data-k="c" aria-label="Effacer">${icon("arrowL", 22)}</button><button data-k="0">0</button><button data-k="ok" style="background:var(--orange)" aria-label="Valider">${icon("check", 24)}</button></div>
@@ -33,7 +34,7 @@
     root.querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => { sel = b.dataset.s; root.querySelectorAll("[data-s]").forEach((x) => x.classList.toggle("on", x === b)); pin = ""; paint(); }));
     const submit = () => {
       if (Date.now() < lockUntil) return;
-      if (pin === DEMO_PIN) { st.staffId = sel; const m = me(); st.loc = st.loc || (m.location === "Toutes" ? S().locations[0].name : m.location); persist(); UI.toast("Bonjour " + m.name.split(" ")[0], "Caisse ouverte · " + st.loc, "success"); Router.render(); return; }
+      if (pin === DEMO_PIN) { st.staffId = sel; const m = me(); if (!S().locations.some((l) => l.name === st.loc)) st.loc = m.location === "Toutes" ? S().locations[0].name : m.location; persist(); UI.toast("Bonjour " + m.name.split(" ")[0], "Caisse ouverte · " + st.loc, "success"); Router.render(); return; }
       fails++; dots.classList.remove("err"); void dots.offsetWidth; dots.classList.add("err"); pin = ""; paint();
       if (fails >= 5) { lockUntil = Date.now() + 30000; msg.innerHTML = `<span style="color:#FF8A80">Trop d'essais. Caisse verrouillée 30 secondes.</span>`; setTimeout(() => { fails = 0; msg.innerHTML = `Code PIN de démonstration : <b style="color:#fff">${DEMO_PIN}</b>`; }, 30000); }
       else msg.innerHTML = `<span style="color:#FF8A80">Code incorrect · ${5 - fails} essai(s) restant(s)</span>`;
@@ -77,7 +78,7 @@
   }
   function mountFind(pm, select) {
     const q = pm.querySelector("#q"), res = pm.querySelector("#res");
-    const draw = () => { const r = q.value.trim() ? Store.search(q.value) : []; res.innerHTML = q.value.trim() ? (r.length ? r.map((c) => `<button data-c="${c.id}">${avatar(c.name, 36)}<div><b>${esc(c.name)}</b><span class="mono">${c.code} · ${esc(c.phone)}</span></div><b>${num(c.points)} pts</b></button>`).join("") : `<p class="tiny muted">Aucun client trouvé. Vérifiez le code ou créez-le.</p>`) : ""; res.querySelectorAll("[data-c]").forEach((b) => (b.onclick = () => select(b.dataset.c))); };
+    const draw = () => { const r = q.value.trim() ? Store.search(q.value) : []; res.innerHTML = q.value.trim() ? (r.length ? r.map((c) => `<button data-c="${c.id}">${avatar(c.name, 36)}<div><b>${esc(c.name)}</b><span class="mono">${c.code} · ${esc(c.phone)}</span></div><b>${num(c.points)} ${U(c.points)}</b></button>`).join("") : `<p class="tiny muted">Aucun client trouvé. Vérifiez le code ou créez-le.</p>`) : ""; res.querySelectorAll("[data-c]").forEach((b) => (b.onclick = () => select(b.dataset.c))); };
     q.oninput = draw;
     const go = () => { const c = Store.customer(q.value); if (c) select(c.id); else { const r = Store.search(q.value); r.length === 1 ? select(r[0].id) : draw(); } };
     pm.querySelector("#go").onclick = go; q.onkeydown = (e) => e.key === "Enter" && go();
@@ -91,7 +92,7 @@
       title: "Nouveau client", sub: "Inscription en caisse : la carte est envoyée par SMS (simulation).",
       body: `<form id="nc" class="stack" novalidate><div class="field"><label>Prénom et nom</label><input class="input" name="n"><span class="err"></span></div><div class="field"><label>Téléphone</label><input class="input" name="p" inputmode="tel"><span class="err"></span></div><label class="row tiny"><input type="checkbox" name="c" style="accent-color:var(--orange)"> Le client accepte les offres par notification</label></form>`,
       foot: `<button class="btn btn-soft" data-close>Annuler</button><button class="btn btn-orange" id="nc-go">Créer et sélectionner</button>`,
-      onMount(m, close) { m.querySelector("#nc-go").onclick = () => { const f = m.querySelector("#nc"); if (!UI.validate(f, { n: (v) => (v.length < 2 ? "Nom requis." : ""), p: (v) => (v.replace(/\D/g, "").length < 9 ? "Numéro incomplet." : "") })) return; const r = Store.addCustomer({ name: f.n.value, phone: f.p.value, consent: f.c.checked }); close(); UI.toast("Carte créée", `${r.customer.code} · +${S().program.welcomeBonus} pts de bienvenue`, "success"); select(r.customer.id); }; },
+      onMount(m, close) { m.querySelector("#nc-go").onclick = () => { const f = m.querySelector("#nc"); if (!UI.validate(f, { n: (v) => (v.length < 2 ? "Nom requis." : ""), p: (v) => (v.replace(/\D/g, "").length < 9 ? "Numéro incomplet." : "") })) return; const r = Store.addCustomer({ name: f.n.value, phone: f.p.value, consent: f.c.checked, location: st.loc, source: "pos" }); if (!r.ok) { const fl = f.p.closest(".field"); fl.classList.add("invalid"); fl.querySelector(".err").textContent = r.error; return; } close(); UI.toast("Carte créée", `${r.customer.code} · +${S().program.welcomeBonus} ${U(S().program.welcomeBonus)} de bienvenue`, "success"); select(r.customer.id); }; },
     });
     setTimeout(() => q.focus(), 50);
   }
@@ -147,10 +148,10 @@
         if (n > 2000 && !(await UI.confirmDialog({ title: `Confirmer ${money(n)} ?`, text: "Montant élevé : vérifiez qu'il n'y a pas de zéro en trop.", confirm: "C'est correct" }))) return;
         ok.classList.add("loading");
         setTimeout(() => {
-          const r = Store.earn(cust.id, n, ref, opts()); ok.classList.remove("loading");
+          const r = Store.earn(cust.id, n, ref, opts()); ok.classList.remove("loading"); if (r.ok) Dash.setupDone("pos");
           if (!r.ok) return UI.toast("Achat refusé", r.error, "error");
           const nr = Store.nextReward(r.customer);
-          success(pm, { c: r.customer, big: `+${r.tx.points}`, title: `${r.tx.points} ${S().program.type === "stamps" ? "tampon(s)" : "points"} crédités · ${money(n)}`, sub: (S().offline ? "Enregistré hors-ligne — synchronisé au retour du réseau. " : "Notification envoyée sur la carte (simulation). ") + (nr.available.length ? `🎁 ${nr.available.length} récompense(s) disponible(s) !` : nr.next ? `Plus que ${nr.missing} pts pour « ${nr.next.title} ».` : "") });
+          success(pm, { c: r.customer, big: `+${r.tx.points}`, title: `${r.tx.points} ${S().program.type === "stamps" ? "tampon(s)" : "points"} crédités · ${money(n)}`, sub: (S().offline ? "Enregistré hors-ligne — synchronisé au retour du réseau. " : "Carte mise à jour, notification sur l'écran verrouillé (simulation). ") + (nr.available.length ? `🎁 ${nr.available.length} récompense(s) disponible(s) !` : nr.next ? `Plus que ${nr.missing} ${U(nr.missing)} pour « ${nr.next.title} ».` : "") });
           if (Store.nextReward(r.customer).available.length) UI.confetti(60);
           after();
         }, 500);
@@ -159,12 +160,12 @@
     };
     const actRedeem = () => {
       const act = pm.querySelector("#act"), rs = S().rewards.filter((r) => r.active).sort((a, b) => a.cost - b.cost);
-      act.innerHTML = `<p class="muted" style="margin:0 0 12px">Touchez la récompense choisie par le client. Les récompenses grisées ne sont pas encore atteintes.</p><div class="pos-rw">${rs.map((r) => `<button data-r="${r.id}" ${cust.points < r.cost ? "disabled" : ""}><span class="e">${r.emoji}</span><b>${esc(r.title)}</b><small>${num(r.cost)} pts${cust.points < r.cost ? ` · manque ${num(r.cost - cust.points)}` : ""}</small></button>`).join("")}</div>`;
+      act.innerHTML = `<p class="muted" style="margin:0 0 12px">Touchez la récompense choisie par le client. Les récompenses grisées ne sont pas encore atteintes.</p><div class="pos-rw">${rs.map((r) => `<button data-r="${r.id}" ${cust.points < r.cost ? "disabled" : ""}><span class="e">${r.emoji}</span><b>${esc(r.title)}</b><small>${num(r.cost)} ${U(r.cost)}${cust.points < r.cost ? ` · manque ${num(r.cost - cust.points)}` : ""}</small></button>`).join("")}</div>`;
       act.querySelectorAll("[data-r]").forEach((b) => (b.onclick = async () => {
         const r = rs.find((x) => x.id === b.dataset.r);
-        if (!(await UI.confirmDialog({ title: `Offrir « ${r.title} » ?`, text: `${num(r.cost)} pts seront débités. Solde après : ${num(cust.points - r.cost)} pts.`, confirm: "Valider la récompense" }))) return;
+        if (!(await UI.confirmDialog({ title: `Offrir « ${r.title} » ?`, text: `${num(r.cost)} ${U(r.cost)} seront débités. Solde après : ${num(cust.points - r.cost)} ${U(cust.points - r.cost)}.`, confirm: "Valider la récompense" }))) return;
         const x = Store.redeem(cust.id, r.id, opts()); if (!x.ok) return UI.toast("Refusé", x.error, "error");
-        UI.confetti(90); success(pm, { c: x.customer, big: r.emoji, title: `« ${r.title} » offert`, sub: `−${num(r.cost)} pts · nouveau solde ${num(x.customer.points)} pts` }); after();
+        UI.confetti(90); success(pm, { c: x.customer, big: r.emoji, title: `« ${r.title} » offert`, sub: `−${num(r.cost)} ${U(r.cost)} · nouveau solde ${num(x.customer.points)} ${U(x.customer.points)}` }); after();
       }));
     };
     const actAdjust = () => {
@@ -184,11 +185,11 @@
     };
     const actCancel = () => {
       const act = pm.querySelector("#act"), tx = Store.txFor(cust.id).filter((t) => t.type === "earn").slice(0, 6);
-      act.innerHTML = tx.length ? `<p class="muted" style="margin:0 0 10px">Annuler un achat retire les points qu'il a rapportés (sans jamais passer le solde sous zéro).</p>${tx.map((t) => `<div class="pos-tx"><span class="tx-ico chip-green">${icon("receipt", 13)}</span><div><b>${money(t.amount)} · +${t.points} pts</b><span class="mono">${t.ref} · ${dateTime(t.at)} · ${esc(t.staff)}</span></div>${t.refunded ? `<span class="chip">Annulé</span>` : `<button class="btn btn-sm btn-danger" data-ref="${t.ref}">Annuler</button>`}</div>`).join("")}` : `<p class="muted">Aucun achat à annuler pour ce client.</p>`;
+      act.innerHTML = tx.length ? `<p class="muted" style="margin:0 0 10px">Annuler un achat retire les points qu'il a rapportés (sans jamais passer le solde sous zéro).</p>${tx.map((t) => `<div class="pos-tx"><span class="tx-ico chip-green">${icon("receipt", 13)}</span><div><b>${money(t.amount)} · +${t.points} ${U(t.points)}</b><span class="mono">${t.ref} · ${dateTime(t.at)} · ${esc(t.staff)}</span></div>${t.refunded ? `<span class="chip">Annulé</span>` : `<button class="btn btn-sm btn-danger" data-ref="${t.ref}">Annuler</button>`}</div>`).join("")}` : `<p class="muted">Aucun achat à annuler pour ce client.</p>`;
       act.querySelectorAll("[data-ref]").forEach((b) => (b.onclick = async () => {
         if (!(await UI.confirmDialog({ title: "Annuler l'achat " + b.dataset.ref + " ?", text: "Les points correspondants seront retirés du solde du client.", confirm: "Annuler l'achat", danger: true }))) return;
         const r = Store.refund(b.dataset.ref, opts()); if (!r.ok) return UI.toast("Impossible", r.error, "error");
-        success(pm, { c: r.customer, big: String(r.tx.points), title: "Achat annulé", sub: r.lost ? `${r.lost} pts avaient déjà été dépensés : non repris.` : "Points retirés du solde." }); after();
+        success(pm, { c: r.customer, big: String(r.tx.points), title: "Achat annulé", sub: r.lost ? `${r.lost} ${U(r.lost)} avaient déjà été dépensés : non repris.` : "Retiré du solde." }); after();
       }));
     };
     const keyRouter = (e) => onKey && tab === "earn" && cust && pm.querySelector("#amt") && onKey(e);

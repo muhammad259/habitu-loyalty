@@ -91,7 +91,9 @@
   };
 
   /* =================== SIGNUP WIZARD =================== */
-  const STEPS = ["name", "category", "program", "reward", "brand", "profile", "account", "verify", "done"];
+  // 4 short steps. Logo, colours, address and team move to the "finish setup" checklist in the dashboard.
+  const STEPS = ["business", "program", "account", "verify", "done"];
+  const COUNT = STEPS.length - 1;
   const SUGG = {
     cafe: [["Café offert", 60], ["Viennoiserie offerte", 90]], restaurant: [["Dessert offert", 80], ["Menu offert", 300]], barber: [["Coupe offerte", 10], ["Soin barbe offert", 6]],
     beauty: [["Pose semi offerte", 8], ["-30 % sur un soin", 200]], pharmacy: [["Trousse soin offerte", 150], ["-10 % parapharmacie", 100]], bakery: [["Baguette offerte", 40], ["Gâteau offert", 250]],
@@ -99,7 +101,7 @@
   };
   function draft() {
     const S = Store.get();
-    if (!S.signup) S.signup = { step: 0, name: "", category: "", type: "points", earnPer: 10, goal: 10, reward: "", cost: 100, color: CONFIG.cardColors[0], logoImg: "", emoji: "★", city: "", address: "", phone: "", locations: 1, first: "", last: "", email: "", pass: "", terms: false, verified: false };
+    if (!S.signup) S.signup = { step: 0, name: "", category: "", type: "stamps", earnPer: 10, goal: 10, reward: "", cost: 100, color: CONFIG.cardColors[0], logoImg: "", emoji: "★", city: "", address: "", phone: "", locations: 1, first: "", last: "", email: "", pass: "", terms: false, verified: false };
     return S.signup;
   }
   const catOf = (id) => CONFIG.categories.find((c) => c.id === id);
@@ -111,33 +113,23 @@
   function stepHTML(d) {
     const s = STEPS[d.step];
     const T = (a, b) => `<h1 class="display auth-h"><span class="split-line"><span>${a}</span></span>${b ? `<span class="split-line"><span style="--d:.1s">${b}</span></span>` : ""}</h1>`;
-    if (s === "name") return `${T("Le nom de", "votre commerce")}<p class="muted">Il apparaîtra sur la carte de vos clients.</p>
-      <div class="field"><input class="input input-xl" name="name" value="${esc(d.name)}" placeholder="Ex : Café Zellige" maxlength="32" autocomplete="organization"><span class="err"></span></div>`;
-    if (s === "category") return `${T("Votre", "activité")}<p class="muted">On adapte les récompenses suggérées et les textes.</p>
+    if (s === "business") return `${T("Votre", "commerce")}<p class="muted">Le nom apparaîtra sur la carte de vos clients.</p>
+      <div class="field"><label for="w-name">Nom du commerce</label><input class="input input-xl" id="w-name" name="name" value="${esc(d.name)}" placeholder="Ex : Café Zellige" maxlength="32" autocomplete="organization"><span class="err"></span></div>
+      <p class="label" style="margin:16px 0 8px">Activité</p>
       <div class="cat-grid">${CONFIG.categories.map((c) => `<button type="button" class="cat ${d.category === c.id ? "on" : ""}" data-cat="${c.id}"><span>${c.emoji}</span>${c.label}</button>`).join("")}</div><p class="err-line" id="cat-err" hidden>Choisissez votre activité.</p>`;
-    if (s === "program") return `${T("Points ou", "tampons ?")}<p class="muted">Vous pourrez changer plus tard.</p>
-      <div class="choice2"><button type="button" class="choice ${d.type === "points" ? "on" : ""}" data-type="points"><b>${icon("star", 18)} Points</b><span>Le client cumule selon le montant dépensé. Idéal si les paniers varient.</span></button>
-      <button type="button" class="choice ${d.type === "stamps" ? "on" : ""}" data-type="stamps"><b>${icon("check", 18)} Tampons</b><span>Un tampon par passage, la récompense au bout. Parfait pour café, barbier, snack.</span></button></div>
+    if (s === "program") {
+      const sg = SUGG[d.category] || SUGG.other, unit = d.type === "stamps" ? "tampons" : "points";
+      return `${T("Votre", "programme")}<p class="muted">Vous pourrez tout changer plus tard.</p>
+      <div class="choice2"><button type="button" class="choice ${d.type === "stamps" ? "on" : ""}" data-type="stamps"><b>${icon("check", 18)} Tampons</b><span>Un tampon par passage, la récompense au bout. Parfait pour café, barbier, snack.</span></button>
+      <button type="button" class="choice ${d.type === "points" ? "on" : ""}" data-type="points"><b>${icon("star", 18)} Points</b><span>Le client cumule selon le montant dépensé. Idéal si les paniers varient.</span></button></div>
       <div class="rule-box">${d.type === "points"
         ? `<div class="row between"><label class="label" for="earn">1 point tous les</label><b class="o" id="earn-v">${d.earnPer} DH</b></div><input type="range" id="earn" min="5" max="50" step="5" value="${d.earnPer}"><p class="tiny muted" id="earn-ex">Un achat de 100 DH = ${Math.floor(100 / d.earnPer)} points.</p>`
-        : `<div class="row between"><label class="label" for="goal">Tampons pour la récompense</label><b class="o" id="goal-v">${d.goal}</b></div><input type="range" id="goal" min="5" max="15" step="1" value="${d.goal}"><p class="tiny muted">Achat minimum pour un tampon : 20 DH (modifiable).</p>`}</div>`;
-    if (s === "reward") {
-      const sg = SUGG[d.category] || SUGG.other, unit = d.type === "stamps" ? "tampons" : "points";
-      return `${T("Votre première", "récompense")}<p class="muted">Ce que vos clients gagnent. Vous en ajouterez d'autres ensuite.</p>
+        : `<div class="row between"><label class="label" for="goal">Tampons pour la récompense</label><b class="o" id="goal-v">${d.goal}</b></div><input type="range" id="goal" min="5" max="15" step="1" value="${d.goal}"><p class="tiny muted">Achat minimum pour un tampon : 20 DH (modifiable).</p>`}</div>
+      <p class="label" style="margin:16px 0 8px">Première récompense</p>
       <div class="row wrap sugg">${sg.map(([t, c]) => `<button type="button" class="chip chip-orange" data-sg="${esc(t)}|${d.type === "stamps" ? d.goal : c}">${esc(t)}</button>`).join("")}</div>
-      <div class="field"><label>Récompense</label><input class="input" name="reward" value="${esc(d.reward)}" placeholder="Ex : Café offert" maxlength="40"><span class="err"></span></div>
-      <div class="field"><label>Coût en ${unit}</label><input class="input" name="cost" type="number" min="1" value="${d.type === "stamps" ? d.goal : d.cost}" ${d.type === "stamps" ? "readonly" : ""}><span class="hint">${d.type === "stamps" ? "Égal au nombre de tampons choisi à l'étape précédente." : `≈ ${num((d.cost || 0) * d.earnPer)} DH d'achats pour l'obtenir.`}</span><span class="err"></span></div>`;
+      <div class="grid2"><div class="field"><label>Récompense</label><input class="input" name="reward" value="${esc(d.reward)}" placeholder="Ex : Café offert" maxlength="40"><span class="err"></span></div>
+      <div class="field"><label>Coût en ${unit}</label><input class="input" name="cost" type="number" min="1" value="${d.type === "stamps" ? d.goal : d.cost}" ${d.type === "stamps" ? "readonly" : ""}><span class="hint">${d.type === "stamps" ? "Égal au nombre de tampons." : `≈ ${num((d.cost || 0) * d.earnPer)} DH d'achats.`}</span><span class="err"></span></div></div>`;
     }
-    if (s === "brand") return `${T("À vos", "couleurs")}<p class="muted">Logo et couleur de la carte.</p>
-      <label class="upload" id="up"><input type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden id="logo-in">${d.logoImg ? `<img src="${d.logoImg}" alt="Logo">` : `<span class="up-ico">${icon("upload", 20)}</span>`}<div><b>${d.logoImg ? "Changer le logo" : "Importer votre logo"}</b><span class="tiny muted">PNG, JPG, SVG ou WEBP · 2 Mo max · carré de préférence</span></div>${d.logoImg ? `<button type="button" class="link tiny" id="rm-logo">Retirer</button>` : ""}</label>
-      <p class="err-line" id="up-err" hidden></p>
-      <p class="label" style="margin:18px 0 8px">Couleur de la carte</p><div class="swatches">${CONFIG.cardColors.map((c) => `<button type="button" style="background:${c}" class="${d.color === c ? "on" : ""}" data-color="${c}" aria-label="Couleur ${c}"></button>`).join("")}<label class="sw-custom" title="Couleur personnalisée"><input type="color" value="${d.color}" id="sw-c">${icon("palette", 14)}</label></div>`;
-    if (s === "profile") return `${T("Votre", "établissement")}<p class="muted">Pour la fiche publique et la notification à proximité.</p>
-      <div class="grid2"><div class="field"><label>Ville</label><select class="select" name="city"><option value="">Choisir…</option>${["Casablanca", "Rabat", "Marrakech", "Tanger", "Fès", "Agadir", "Meknès", "Oujda", "Kénitra", "Tétouan", "Autre"].map((c) => `<option ${d.city === c ? "selected" : ""}>${c}</option>`).join("")}</select><span class="err"></span></div>
-      <div class="field"><label>Téléphone</label><input class="input" name="phone" inputmode="tel" value="${esc(d.phone)}" placeholder="05 22 00 00 00"><span class="err"></span></div></div>
-      <div class="field"><label>Adresse du premier point de vente</label><input class="input" name="address" value="${esc(d.address)}" placeholder="N°, rue, quartier"><span class="err"></span></div>
-      <div class="field"><label>Pays / devise</label><input class="input" value="Maroc · MAD (dirham)" readonly></div>
-      <div class="row between loc-row"><span class="label">Nombre de points de vente</span><div class="stepper sm"><button type="button" data-l="-1">${icon("minus", 14)}</button><output>${d.locations}</output><button type="button" data-l="1">${icon("plus", 14)}</button></div></div>`;
     if (s === "account") return `${T("Créez votre", "accès")}<p class="muted">Vous serez le propriétaire du compte.</p>
       <div class="grid2"><div class="field"><label>Prénom</label><input class="input" name="first" value="${esc(d.first)}" autocomplete="given-name"><span class="err"></span></div><div class="field"><label>Nom</label><input class="input" name="last" value="${esc(d.last)}" autocomplete="family-name"><span class="err"></span></div></div>
       <div class="field"><label>Email professionnel</label><input class="input" name="email" type="email" value="${esc(d.email)}" autocomplete="email" placeholder="vous@moncommerce.ma"><span class="err"></span></div>
@@ -150,7 +142,7 @@
       <p class="tiny muted">Pas reçu ? <button type="button" class="link" id="resend">Renvoyer le code</button> <span id="cd"></span></p>`;
     return `<div class="done"><div class="done-badge">${icon("check", 34)}</div>${T("Votre carte", "est prête !")}
       <p class="muted">${esc(d.name)} est en ligne. Voici comment la tester tout de suite :</p>
-      <div class="done-actions"><a class="btn btn-orange btn-block" href="#/app">${icon("chart", 16)} Ouvrir mon tableau de bord</a><a class="btn btn-soft btn-block" href="#/pos">${icon("scan", 16)} Tester la caisse</a><a class="btn btn-soft btn-block" href="#/c/${SEED.customers[0].code}">${icon("wallet", 16)} Voir une carte client</a></div></div>`;
+      <div class="done-actions"><a class="btn btn-orange btn-block" href="#/app">${icon("chart", 16)} Ouvrir mon tableau de bord</a><a class="btn btn-soft btn-block" href="#/pos">${icon("scan", 16)} Tester la caisse</a><a class="btn btn-soft btn-block" href="#/j/${Store.slug()}?src=qr" target="_blank" rel="noopener">${icon("qr", 16)} Voir la page d'inscription client</a></div><p class="tiny muted" style="margin-top:14px">Logo, adresse, affiche QR et équipe : une liste « Terminez votre configuration » vous attend dans le tableau de bord.</p></div>`;
   }
 
   Pages.signup = {
@@ -159,7 +151,7 @@
       const d = draft();
       if (p.name && !d.name) d.name = p.name.slice(0, 32);
       return `<div class="auth">${brandPanel("signup")}<main class="auth-main"><div class="auth-box wide">
-        <div class="wiz-top"><button class="icon-btn" id="w-back" aria-label="Étape précédente">${icon("arrowL", 16)}</button><div class="dashes" aria-label="Progression">${STEPS.map((_, i) => `<i class="${i < d.step ? "done" : i === d.step ? "cur" : ""}"></i>`).join("")}</div><span class="tiny muted" id="w-count">Étape ${Math.min(d.step + 1, STEPS.length)} / ${STEPS.length}</span></div>
+        <div class="wiz-top"><button class="icon-btn" id="w-back" aria-label="Étape précédente">${icon("arrowL", 16)}</button><div class="dashes" aria-label="Progression">${STEPS.slice(0, COUNT).map((_, i) => `<i class="${i < d.step ? "done" : i === d.step ? "cur" : ""}"></i>`).join("")}</div><span class="tiny muted" id="w-count">Étape ${Math.min(d.step + 1, COUNT)} / ${COUNT}</span></div>
         <form id="wiz" novalidate><div class="wiz-step" id="w-body"></div>
         <button class="btn btn-orange btn-block btn-lg" id="w-next">Continuer ${icon("arrow", 16, "ico-arrow")}</button></form>
         <div class="wiz-prev" id="w-prev"></div>
@@ -169,13 +161,13 @@
     mount(root) {
       const d = draft(), body = root.querySelector("#w-body"), next = root.querySelector("#w-next"), prev = root.querySelector("#w-prev");
       const save = () => Store.save();
-      const showPrev = () => { const s = STEPS[d.step]; prev.innerHTML = ["name", "category", "program", "reward", "brand"].includes(s) ? `<p class="tiny b muted center">Aperçu en direct</p>${preview(d)}` : ""; if (prev.innerHTML) UI.tilt(prev.querySelector(".wcard"), 12); };
+      const showPrev = () => { const s = STEPS[d.step]; prev.innerHTML = ["business", "program"].includes(s) ? `<p class="tiny b muted center">Aperçu en direct</p>${preview(d)}` : ""; if (prev.innerHTML) UI.tilt(prev.querySelector(".wcard"), 12); };
       const refreshPrev = () => { const w = prev.querySelector(".wcard"); if (w) { w.outerHTML = preview(d); UI.tilt(prev.querySelector(".wcard"), 12); } };
       function paint(dir = 1) {
         body.innerHTML = stepHTML(d); body.classList.remove("in-l", "in-r"); void body.offsetWidth; body.classList.add(dir > 0 ? "in-r" : "in-l");
         body.querySelectorAll(".split-line").forEach((x) => requestAnimationFrame(() => x.classList.add("in")));
         root.querySelectorAll(".dashes i").forEach((x, i) => (x.className = i < d.step ? "done" : i === d.step ? "cur" : ""));
-        root.querySelector("#w-count").textContent = `Étape ${d.step + 1} / ${STEPS.length}`;
+        root.querySelector("#w-count").textContent = STEPS[d.step] === "done" ? "Terminé" : `Étape ${d.step + 1} / ${COUNT}`;
         root.querySelector("#w-back").style.visibility = d.step > 0 && STEPS[d.step] !== "done" ? "visible" : "hidden";
         next.style.display = STEPS[d.step] === "done" ? "none" : "";
         next.innerHTML = STEPS[d.step] === "account" ? `Créer mon compte ${icon("arrow", 16, "ico-arrow")}` : STEPS[d.step] === "verify" ? `Vérifier ${icon("check", 16)}` : `Continuer ${icon("arrow", 16, "ico-arrow")}`;
@@ -185,17 +177,15 @@
       }
       function wire() {
         const s = STEPS[d.step], q = (x) => body.querySelector(x);
-        if (s === "name") q("[name=name]").addEventListener("input", (e) => { d.name = e.target.value; refreshPrev(); save(); });
-        if (s === "category") body.querySelectorAll("[data-cat]").forEach((b) => (b.onclick = () => { d.category = b.dataset.cat; d.emoji = catOf(d.category).emoji; body.querySelectorAll("[data-cat]").forEach((x) => x.classList.toggle("on", x === b)); q("#cat-err").hidden = true; refreshPrev(); save(); }));
+        if (s === "business") q("[name=name]").addEventListener("input", (e) => { d.name = e.target.value; refreshPrev(); save(); });
+        if (s === "business") body.querySelectorAll("[data-cat]").forEach((b) => (b.onclick = () => { d.category = b.dataset.cat; d.emoji = catOf(d.category).emoji; body.querySelectorAll("[data-cat]").forEach((x) => x.classList.toggle("on", x === b)); q("#cat-err").hidden = true; refreshPrev(); save(); }));
         if (s === "program") {
           body.querySelectorAll("[data-type]").forEach((b) => (b.onclick = () => { d.type = b.dataset.type; if (d.type === "stamps") d.cost = d.goal; save(); paint(0); }));
           const e = q("#earn"); if (e) { UI.rangeFill(e); e.oninput = () => { d.earnPer = +e.value; UI.rangeFill(e); q("#earn-v").textContent = d.earnPer + " DH"; q("#earn-ex").textContent = `Un achat de 100 DH = ${Math.floor(100 / d.earnPer)} points.`; save(); }; }
-          const g = q("#goal"); if (g) { UI.rangeFill(g); g.oninput = () => { d.goal = d.cost = +g.value; UI.rangeFill(g); q("#goal-v").textContent = d.goal; refreshPrev(); save(); }; }
-        }
-        if (s === "reward") {
+          const g = q("#goal"); if (g) { UI.rangeFill(g); g.oninput = () => { d.goal = d.cost = +g.value; UI.rangeFill(g); q("#goal-v").textContent = d.goal; const c = q("[name=cost]"); if (c) c.value = d.goal; body.querySelectorAll("[data-sg]").forEach((b) => (b.dataset.sg = b.dataset.sg.split("|")[0] + "|" + d.goal)); refreshPrev(); save(); }; }
           body.querySelectorAll("[data-sg]").forEach((b) => (b.onclick = () => { const [t, c] = b.dataset.sg.split("|"); d.reward = t; d.cost = +c; q("[name=reward]").value = t; q("[name=cost]").value = c; refreshPrev(); save(); }));
           q("[name=reward]").oninput = (e) => { d.reward = e.target.value; refreshPrev(); save(); };
-          q("[name=cost]").oninput = (e) => { d.cost = +e.target.value; const h = q(".hint"); if (d.type === "points") h.textContent = `≈ ${num(d.cost * d.earnPer)} DH d'achats pour l'obtenir.`; refreshPrev(); save(); };
+          q("[name=cost]").oninput = (e) => { d.cost = +e.target.value; const h = q(".hint"); if (d.type === "points") h.textContent = `≈ ${num(d.cost * d.earnPer)} DH d'achats.`; refreshPrev(); save(); };
         }
         if (s === "brand") {
           body.querySelectorAll("[data-color]").forEach((b) => (b.onclick = () => { d.color = b.dataset.color; body.querySelectorAll("[data-color]").forEach((x) => x.classList.toggle("on", x === b)); refreshPrev(); save(); }));
@@ -231,9 +221,8 @@
       }
       function check() {
         const s = STEPS[d.step], f = root.querySelector("#wiz");
-        if (s === "name") return UI.validate(f, { name: (v) => (v.length < 2 ? "Le nom doit contenir au moins 2 caractères." : "") });
-        if (s === "category") { if (!d.category) { body.querySelector("#cat-err").hidden = false; return false; } return true; }
-        if (s === "reward") return UI.validate(f, { reward: (v) => (v.length < 3 ? "Décrivez la récompense (3 caractères min.)." : ""), cost: (v) => (!(+v > 0) ? "Indiquez un coût supérieur à 0." : +v > 5000 ? "Coût trop élevé : vos clients risquent de décrocher." : "") });
+        if (s === "business") { const ok = UI.validate(f, { name: (v) => (v.length < 2 ? "Le nom doit contenir au moins 2 caractères." : "") }); if (!d.category) { body.querySelector("#cat-err").hidden = false; return false; } return ok; }
+        if (s === "program") return UI.validate(f, { reward: (v) => (v.length < 3 ? "Décrivez la récompense (3 caractères min.)." : ""), cost: (v) => (!(+v > 0) ? "Indiquez un coût supérieur à 0." : +v > 5000 ? "Coût trop élevé : vos clients risquent de décrocher." : "") });
         if (s === "profile") { const ok = UI.validate(f, { city: (v) => (!v ? "Choisissez une ville." : ""), phone: (v) => (v.replace(/\D/g, "").length < 9 ? "Numéro incomplet." : ""), address: (v) => (v.length < 5 ? "Adresse trop courte." : "") }); if (ok) { d.city = f.city.value; d.phone = f.phone.value; d.address = f.address.value; } return ok; }
         if (s === "account") {
           const ok = UI.validate(f, { first: (v) => (v.length < 2 ? "Prénom requis." : ""), last: (v) => (v.length < 2 ? "Nom requis." : ""), email: (v) => (!UI.isEmail(v) ? "Email invalide." : /@(habitu)\./.test(v) ? "Cette adresse est déjà utilisée par un autre compte." : ""), pass: (v) => (v.length < 8 ? "8 caractères minimum." : !/\d/.test(v) ? "Ajoutez au moins un chiffre." : ""), terms: (v, el) => (!el.checked ? "Vous devez accepter les conditions." : "") });
@@ -248,14 +237,14 @@
         return true;
       }
       function commit() {
-        // the newly created business becomes the demo tenant
+        // the newly created business replaces the Café Zellige demo (the stamp-card demo stays intact)
+        Store.useTenant("biz_zellige");
         Store.update((S) => {
-          Object.assign(S.business, { name: d.name, category: d.category, color: d.color, logo: d.emoji, logoImg: d.logoImg, city: d.city, address: d.address, phone: d.phone, email: d.email, owner: d.first + " " + d.last });
-          S.business.plan = { status: "free", period: "monthly", locations: d.locations, renews: null, emailPack: "" };
-          Object.assign(S.program, { type: d.type, earnPer: d.earnPer, stampsGoal: d.goal });
+          Object.assign(S.business, { name: d.name, slug: "", category: d.category, color: d.color, logo: d.emoji, logoImg: "", photo: "", photoKey: undefined, email: d.email, owner: d.first + " " + d.last, setup: { brand: false, address: false, poster: false, team: false, pos: false } });
+          S.business.plan = { status: "free", period: "monthly", locations: 1, renews: null, emailPack: "" };
+          Object.assign(S.program, { type: d.type, earnPer: d.earnPer, stampsGoal: d.goal }, d.type === "stamps" ? { welcomeBonus: 1, referralBonus: 1, birthdayBonus: 1 } : {});
           const r0 = S.rewards[0]; Object.assign(r0, { title: d.reward, cost: d.type === "stamps" ? d.goal : d.cost, emoji: d.emoji, active: true });
           S.staff[0].name = d.first + " " + d.last; S.staff[0].email = d.email; S.staff[0].avatar = UI.initials(d.first + " " + d.last);
-          S.locations[0].address = d.address || S.locations[0].address;
           S.session = { role: "owner", name: d.first + " " + d.last, email: d.email, at: Date.now() };
         });
       }

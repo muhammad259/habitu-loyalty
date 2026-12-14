@@ -57,6 +57,7 @@ window.Pages = window.Pages || {};
             <button class="btn btn-ink btn-lg" data-magnetic>Créer ma carte ${icon("arrow", 18, "ico-arrow")}</button>
             <button type="button" class="btn btn-lg hero-demo" data-demo>Réserver une démo</button>
           </form>
+          <a class="hero-try rv" style="--d:.62s" href="#/j/${Store.slug()}?src=demo">${icon("phone", 15)} <span>Essayer la carte comme un client</span> ${icon("arrow", 14)}</a>
           <p class="hero-p rv" style="--d:.7s">${B()} est la plateforme de fidélité digitale pensée pour les commerces marocains. Vos clients ajoutent leur carte à Apple Wallet ou Google Wallet d'un simple tap. Vous scannez au comptoir, ils cumulent, ils reviennent.</p>
           <ul class="hero-proof rv" style="--d:.78s"><li>${icon("check", 15)} Gratuit jusqu'à ${CONFIG.pricing.freeCustomers} clients</li><li>${icon("check", 15)} Sans carte bancaire</li><li>${icon("check", 15)} Prêt en 2 minutes</li></ul>
         <div class="hero-art" id="hero-art">
@@ -174,7 +175,7 @@ window.Pages = window.Pages || {};
         ["bolt", "Relances automatiques", "Un client ne revient plus ? Il reçoit un petit mot. Récompense proche ? Il est prévenu."],
         ["mail", "Notifications & emails", "Messages sur l'écran verrouillé, iPhone comme Android. Emails à votre nom : bienvenue, anniversaire, récompense."],
         ["users", "Parrainage", "Vos clients invitent leurs amis et chacun gagne un bonus. Vos fidèles recrutent pour vous."],
-        ["star", "Bonus avis Google", "Remerciez ceux qui prennent le temps de laisser un avis — qu'il soit positif ou non."],
+        ["star", "Invitation à laisser un avis", "Un lien vers votre fiche Google, au bon moment. Sans récompense, comme l'exigent les règles de Google."],
         ["sparkles", CONFIG.brand.ai + ", votre conseiller IA", "Chaque semaine, il lit vos chiffres et vous dit quoi faire : qui relancer, quelle récompense ajuster, quand envoyer."]] },
     ];
     return `<section class="sec feats" id="fonctionnalites">
@@ -189,7 +190,7 @@ window.Pages = window.Pages || {};
   function steps() {
     const st = [
       ["Créez votre programme", "Points ou tampons, votre récompense, vos couleurs. Deux minutes, montre en main."],
-      ["Affichez votre QR code", "Sur le comptoir, en vitrine, sur la table. Le client scanne, sa carte est prête. Vous avez déjà un fichier clients ? Importez-le : chacun reçoit son invitation."],
+      ["Posez votre QR code ou votre plaque NFC", "Sur le comptoir, en vitrine, sur la table. Le client scanne le QR ou touche la plaque NFC avec son téléphone : sa carte est prête. Vous avez déjà un fichier clients ? Importez-le : chacun reçoit son invitation."],
       ["Scannez, récompensez, recommencez", "À chaque passage, un scan. Vos clients reviennent pour leur récompense — et pour la suivante."],
     ];
     return `<section class="sec steps" id="etapes">
@@ -241,7 +242,7 @@ window.Pages = window.Pages || {};
 
   function pricing() {
     const p = CONFIG.pricing;
-    const feats = ["Clients illimités", "Carte digitale à votre image", "Apple Wallet & Google Wallet", "Menu de récompenses par paliers", "Scan en caisse illimité, même hors-ligne", "Accès employés limités et révocables", "Relances automatiques", "Notifications & campagnes email", "Parrainage et bonus avis Google", "Statistiques en temps réel", "Formation de vos employés", `Conseiller IA ${CONFIG.brand.ai} & rappel à proximité`, "Support prioritaire"];
+    const feats = ["Clients illimités", "Carte digitale à votre image", "Apple Wallet & Google Wallet", "Menu de récompenses par paliers", "Scan en caisse illimité, même hors-ligne", "Accès employés limités et révocables", "Relances automatiques", "Notifications & campagnes email", "Parrainage et invitations à laisser un avis", "Statistiques en temps réel", "Formation de vos employés", `Conseiller IA ${CONFIG.brand.ai} & rappel à proximité`, "Support prioritaire"];
     return `<section class="sec pricing" id="tarifs">
       <div class="container">
         <div class="sec-head center"><span class="hand kicker rv">Tarifs</span><h2 class="display h2 rv-group"><span class="split-line"><span>Un prix clair,</span></span><span class="split-line"><span style="--d:.1s">par point de vente</span></span></h2><p class="muted rv">Toutes les fonctionnalités, sans option cachée : ${num(p.monthlyPerLocation)} MAD par mois et par adresse. Vous ne payez que ce que vous exploitez.</p></div>

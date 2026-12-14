@@ -7,11 +7,14 @@
    in production these rules live server-side (DB transactions + RLS).
    ============================================================ */
 (function () {
-  const KEY = "habitu_proto_v1";
+  const KEY = "habitu_proto_v2";
+  try { localStorage.removeItem("habitu_proto_v1"); } catch (e) {}
   const clone = (o) => JSON.parse(JSON.stringify(o));
+  // Everything that belongs to one business (tenant). The other tenants are parked in S.tenants.
+  const TENANT_KEYS = ["business", "locations", "staff", "program", "rewards", "customers", "transactions", "campaigns", "automations", "apiKeys", "invoices", "usedRefs", "queue"];
   let S;
   try { S = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { S = null; }
-  if (!S || !S.customers) S = fresh();
+  if (!S || !S.customers || !S.tenants) S = fresh();
   function fresh() {
     const s = clone(SEED);
     s.session = null;          // { role, name, email }
@@ -19,9 +22,20 @@
     s.queue = [];
     s.usedRefs = {};
     s.transactions.forEach((t) => (s.usedRefs[t.ref] = t.id));
+    Object.values(s.tenants).forEach((t) => { t.queue = []; t.usedRefs = {}; t.transactions.forEach((x) => (t.usedRefs[x.ref] = x.id)); });
     s.signup = null;
     return s;
   }
+  const slugOf = (b) => b.slug || b.name.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  function useTenant(id) {
+    if (!id || id === S.tenantId || !S.tenants[id]) return false;
+    const cur = {}; TENANT_KEYS.forEach((k) => (cur[k] = S[k]));
+    S.tenants[S.tenantId] = cur;
+    const next = S.tenants[id]; TENANT_KEYS.forEach((k) => (S[k] = next[k]));
+    delete S.tenants[id]; S.tenantId = id;
+    return true;
+  }
+  const allTenants = () => [{ id: S.tenantId, ...S }, ...Object.entries(S.tenants).map(([id, t]) => ({ id, ...t }))];
   const subs = new Set();
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} subs.forEach((f) => f()); }
   // Keep several open tabs in sync (e.g. POS in one tab, customer card in another).
@@ -33,6 +47,9 @@
     if (now - c.joined < 14 * DAY) return { id: "new", label: "Nouveau", cls: "chip-blue" };
     if (idle > 60) return { id: "lost", label: "Inactif", cls: "chip-red" };
     if (idle > 30) return { id: "risk", label: "À relancer", cls: "chip-yellow" };
+    // Came back after more than 30 days away: show "De retour" first, so a reminded
+    // customer doesn't jump straight from "À relancer" to "VIP" on one purchase.
+    if (c.prevVisit && c.lastVisit - c.prevVisit > 30 * DAY && idle < 14) return { id: "active", label: "De retour", cls: "chip-green" };
     if (c.visits >= 20) return { id: "vip", label: "VIP", cls: "chip-orange" };
     return { id: "active", label: "Actif", cls: "chip-green" };
   }
@@ -45,7 +62,7 @@
   function newRef() { return "R" + Math.floor(100000 + Math.random() * 899999); }
   function record(c, type, points, amount, note, extra = {}) {
     const tx = { id: "tx_" + Date.now() + Math.floor(Math.random() * 999), ref: extra.ref || newRef(), customerId: c.id, type, points, amount, note,
-      staff: extra.staff || (S.session ? S.session.name : "Système"), location: extra.location || "Maârif", at: Date.now(), status: S.offline ? "queued" : "ok" };
+      staff: extra.staff || (S.session ? S.session.name : "Système"), location: extra.location || c.location || (S.locations[0] || {}).name, at: Date.now(), status: S.offline ? "queued" : "ok" };
     c.points = Math.max(0, c.points + points);
     if (points > 0) c.lifetime += points;
     S.transactions.unshift(tx);
@@ -87,7 +104,7 @@
       if (ref && S.usedRefs[ref]) return fail(`Ticket ${ref} déjà enregistré — points non crédités deux fois.`);
       const pts = this.previewEarn(amount);
       if (pts <= 0) return fail(`Achat minimum de ${S.program.minPurchase} DH pour gagner des ${S.program.type === "stamps" ? "tampons" : "points"}.`);
-      c.visits += 1; c.lastVisit = Date.now(); c.spent += amount;
+      c.visits += 1; c.prevVisit = c.lastVisit; c.lastVisit = Date.now(); c.spent += amount;
       const tx = record(c, "earn", pts, amount, "Achat en caisse", { ...opts, ref: ref || undefined });
       save(); return { ok: true, tx, customer: c };
     },
@@ -95,7 +112,7 @@
       const c = this.customer(cid), r = S.rewards.find((x) => x.id === rewardId);
       if (!c || !r) return fail("Récompense ou client introuvable.");
       if (!r.active) return fail("Cette récompense est désactivée.");
-      if (c.points < r.cost) return fail(`Solde insuffisant : il manque ${r.cost - c.points} pts.`);
+      if (c.points < r.cost) return fail(`Solde insuffisant : il manque ${r.cost - c.points} ${this.unit(r.cost - c.points)}.`);
       r.redeemed += 1;
       const tx = record(c, "redeem", -r.cost, 0, r.title, opts);
       save(); return { ok: true, tx, customer: c };
@@ -104,7 +121,7 @@
       const c = this.customer(cid); if (!c) return fail("Client introuvable.");
       pts = Math.round(Number(pts));
       if (!pts) return fail("Indiquez un nombre de points.");
-      if (pts < 0 && c.points + pts < 0) return fail(`Impossible : le solde est de ${c.points} pts.`);
+      if (pts < 0 && c.points + pts < 0) return fail(`Impossible : le solde est de ${c.points} ${this.unit(c.points)}.`);
       if (!note || note.trim().length < 3) return fail("Un motif est obligatoire pour toute correction.");
       const tx = record(c, "adjust", pts, 0, note.trim(), opts);
       save(); return { ok: true, tx, customer: c };
@@ -119,12 +136,35 @@
       const r = record(c, "refund", -reversible, -tx.amount, lost ? `Annulation ${ref} (${lost} pts déjà dépensés, non repris)` : `Annulation ${ref}`, opts);
       save(); return { ok: true, tx: r, customer: c, lost };
     },
-    addCustomer({ name, phone, email, consent }) {
+    addCustomer({ name, phone, email, consent, birthday, source, location, wallet }) {
       if (!name || name.trim().length < 2) return fail("Le prénom est obligatoire.");
-      const c = { id: "cu_" + Date.now(), code: makeCode(), name: name.trim(), email: email || "—", phone: phone || "—", joined: Date.now(), lastVisit: Date.now(), visits: 0, points: 0, lifetime: 0, spent: 0, wallet: "web", location: "Maârif", consentMarketing: !!consent, birthday: null, referrals: 0, reviewed: false };
+      const tel = (phone || "").replace(/\D/g, "");
+      if (tel.length >= 9 && S.customers.some((x) => x.phone.replace(/\D/g, "").endsWith(tel.slice(-9)))) return fail("Ce numéro a déjà une carte chez ce commerce.");
+      const loc = location || (S.locations[0] || {}).name || "—";
+      const c = { id: "cu_" + Date.now(), code: makeCode(S.tenantId === "biz_barber" ? "B" : "H"), name: name.trim(), email: email || "—", phone: phone || "—", joined: Date.now(), lastVisit: Date.now(), prevVisit: null, visits: 0, points: 0, lifetime: 0, spent: 0, wallet: wallet || "web", location: loc, consentMarketing: !!consent, consentAt: consent ? Date.now() : null, birthday: birthday || null, referrals: 0, reviewed: false, source: source || "pos" };
       S.customers.unshift(c);
-      record(c, "welcome", S.program.welcomeBonus, 0, "Bonus de bienvenue", { staff: "Automatique" });
+      if (S.program.welcomeBonus > 0) record(c, "welcome", S.program.welcomeBonus, 0, "Bonus de bienvenue", { staff: "Automatique", location: loc });
       save(); return { ok: true, customer: c };
+    },
+
+    /* ---- Tenants (one owner account, several businesses) ---- */
+    tenants: () => allTenants().map((t) => ({ id: t.id, name: t.business.name, color: t.business.color, logo: t.business.logo, logoImg: t.business.logoImg, type: t.program.type, customers: t.customers.length, slug: slugOf(t.business), current: t.id === S.tenantId })),
+    useTenant(id) { const ok = useTenant(id); if (ok) save(); return ok; },
+    slug: () => slugOf(S.business),
+    // Find which business a join slug or a card code belongs to, and make it the active one.
+    openSlug(slug) { const t = allTenants().find((x) => slugOf(x.business) === slug); if (!t) return false; if (t.id !== S.tenantId) { useTenant(t.id); save(); } return true; },
+    openCard(code) {
+      if (this.customer(code)) return true;
+      const k = String(code || "").toUpperCase().replace("-", "");
+      const t = Object.entries(S.tenants).find(([, x]) => x.customers.some((c) => c.code.replace("-", "") === k));
+      if (!t) return false; useTenant(t[0]); save(); return true;
+    },
+    unit: (n) => (S.program.type === "stamps" ? (n === 1 ? "tampon" : "tampons") : "pts"),
+    // The signed-in person as a staff member of the current business (same name on every screen).
+    me() {
+      const ses = S.session; if (!ses) return null;
+      const m = S.staff.find((x) => x.email === ses.email) || (ses.role === "owner" ? S.staff.find((x) => x.role === "owner") : null);
+      return m ? { ...m, role: ses.role } : { name: ses.name, role: ses.role, email: ses.email };
     },
 
     /* ---- Offline POS simulation ---- */
