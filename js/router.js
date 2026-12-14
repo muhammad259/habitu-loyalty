@@ -27,6 +27,8 @@
       case "pos": return { page: "pos", params: q };
       case "c": return { page: "card", params: { code: seg[1], ...q } };
       case "j": return { page: "join", params: { slug: seg[1], ...q } };
+      case "m": return { page: "menu", params: { slug: seg[1], ...q } };
+      case "partenaires": return { page: "partners", params: q };
       case "cartes": return { page: "gallery", params: q };
       case "admin": return need(["admin"], "admin", { section: seg[1] || "overview", id: seg[2], ...q });
       case "legal": return { page: "legal", params: { id: seg[1] } };

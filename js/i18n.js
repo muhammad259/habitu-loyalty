@@ -8,7 +8,7 @@
    ============================================================ */
 (function () {
   const KEY = "habitu_lang";
-  const B = CONFIG.brand.name, P = CONFIG.pricing, AI = CONFIG.brand.ai;
+  const B = CONFIG.brand.name, P = CONFIG.pricing, AI = CONFIG.brand.ai, PC = CONFIG.partners;
   const n = (v) => UI.num(v);
   const FREE = P.freeCustomers, M = n(P.monthlyPerLocation), NFC = P.nfcPlate;
 
@@ -177,6 +177,50 @@
     ["Vos clients invitent leurs amis et chacun gagne un bonus. Vos fidèles recrutent pour vous.", "Customers invite friends and both earn a bonus. Your regulars recruit for you.", "يدعو زبائنك أصدقاءهم ويربح كل منهم مكافأة. زبائنك الأوفياء يجلبون لك زبائن جددًا."],
     ["Invitation à laisser un avis", "Invitation to leave a review", "دعوة لترك تقييم"],
     ["Essayer la carte comme un client", "Try the card as a customer", "جرّب البطاقة كزبون"],
+    // partner programme page
+    ["Partenaires", "Partners", "الشركاء"],
+    ["Programme partenaires", "Partner programme", "برنامج الشركاء"],
+    [`Recommandez ${B}`, `Recommend ${B}`, `أوصِ بـ ${B}`],
+    ["Vous travaillez avec des commerçants ? Aidez-les à fidéliser leurs clients et touchez une commission chaque mois.", "Do you work with shop owners? Help them keep their customers coming back and earn a commission every month.", "تعمل مع التجار؟ ساعدهم على كسب ولاء زبائنهم واحصل على عمولة كل شهر."],
+    ["Devenir partenaire", "Become a partner", "كن شريكاً"],
+    ["Pour qui ?", "Who is it for?", "لمن؟"],
+    ["Agences web et réseaux sociaux", "Web and social media agencies", "وكالات الويب ووسائل التواصل"],
+    ["Vos clients commerçants vous demandent déjà comment faire revenir leurs clients. Ajoutez la fidélité à vos offres.", "Your shop clients already ask how to bring their customers back. Add loyalty to your services.", "زبائنك من التجار يسألونك كيف يعيدون زبائنهم. أضف الولاء إلى خدماتك."],
+    ["Revendeurs de caisses et de matériel", "POS and hardware resellers", "موزعو أنظمة الصندوق والمعدات"],
+    ["Proposez la carte de fidélité avec la caisse ou le terminal. Une seule visite, deux solutions.", "Offer the loyalty card with the till or terminal. One visit, two solutions.", "اقترح بطاقة الولاء مع الصندوق أو الجهاز. زيارة واحدة، حلّان."],
+    ["Consultants, comptables, freelances", "Consultants, accountants, freelancers", "مستشارون ومحاسبون ومستقلون"],
+    ["Vous connaissez des dizaines de commerces. Recommandez une solution simple et touchez une commission.", "You know dozens of shops. Recommend a simple solution and earn a commission.", "تعرف عشرات المحلات. أوصِ بحل بسيط واحصل على عمولة."],
+    ["Postulez", "Apply", "قدّم طلبك"],
+    ["Remplissez le formulaire ci-dessous. Nous vous rappelons sous 48 h ouvrées.", "Fill in the form below. We call you back within 48 working hours.", "املأ الاستمارة أدناه. نتصل بك خلال 48 ساعة عمل."],
+    ["Présentez", "Present", "اعرض"],
+    ["Vous recevez un lien partenaire, une présentation et un compte de démonstration.", "You get a partner link, a presentation and a demo account.", "تحصل على رابط شريك وعرض تقديمي وحساب تجريبي."],
+    ["Gagnez", "Earn", "اربح"],
+    [`Chaque commerce qui s'abonne avec votre lien vous rapporte ${PC.commission} % de son abonnement pendant ${PC.months} mois.`, `Every shop that subscribes through your link earns you ${PC.commission}% of its subscription for ${PC.months} months.`, `كل محل يشترك عبر رابطك يمنحك ${PC.commission}٪ من اشتراكه لمدة ${PC.months} شهراً.`],
+    ["Ce que vous recevez", "What you get", "ما تحصل عليه"],
+    [`${PC.commission} % de commission récurrente pendant ${PC.months} mois`, `${PC.commission}% recurring commission for ${PC.months} months`, `عمولة متكررة ${PC.commission}٪ لمدة ${PC.months} شهراً`],
+    ["Un espace partenaire pour suivre vos commerces et vos commissions", "A partner area to follow your shops and commissions", "فضاء شريك لمتابعة محلاتك وعمولاتك"],
+    ["Un kit commercial : présentation, affiches, vidéo de démonstration", "A sales kit: presentation, posters, demo video", "حقيبة تجارية: عرض وملصقات وفيديو تجريبي"],
+    [`Plaques NFC à prix partenaire (−${PC.nfcDiscount} %)`, `NFC plates at partner price (−${PC.nfcDiscount}%)`, `لوحات NFC بسعر الشريك (−${PC.nfcDiscount}٪)`],
+    ["Une formation en ligne et un support prioritaire", "Online training and priority support", "تكوين عبر الإنترنت ودعم ذو أولوية"],
+    ["Conditions de démonstration : taux et durée à confirmer.", "Demo terms: rate and duration to be confirmed.", "شروط تجريبية: النسبة والمدة في انتظار التأكيد."],
+    ["Exemple", "Example", "مثال"],
+    ["10 commerces abonnés au mensuel", "10 shops on the monthly plan", "10 محلات باشتراك شهري"],
+    [`par mois pour vous, pendant ${PC.months} mois`, `per month for you, for ${PC.months} months`, `شهرياً لك، لمدة ${PC.months} شهراً`],
+    ["Votre nom", "Your name", "اسمك"],
+    ["Société", "Company", "الشركة"],
+    ["Ville", "City", "المدينة"],
+    ["Activité", "Activity", "النشاط"],
+    ["Choisir…", "Choose…", "اختر…"],
+    ["Agence web / réseaux sociaux", "Web / social media agency", "وكالة ويب / تواصل اجتماعي"],
+    ["Revendeur de caisses / matériel", "POS / hardware reseller", "موزع صناديق / معدات"],
+    ["Consultant, comptable ou freelance", "Consultant, accountant or freelancer", "مستشار أو محاسب أو مستقل"],
+    ["Autre", "Other", "آخر"],
+    ["Commerces dans votre réseau", "Shops in your network", "المحلات في شبكتك"],
+    ["Moins de 10", "Fewer than 10", "أقل من 10"],
+    ["10 à 50", "10 to 50", "من 10 إلى 50"],
+    ["50 et +", "50 or more", "50 فأكثر"],
+    ["Envoyer ma candidature", "Send my application", "أرسل طلبي"],
+    ["Prototype : la candidature est enregistrée dans ce navigateur et visible dans la console super admin. Aucun email n'est envoyé.", "Prototype: the application is saved in this browser and shown in the super admin console. No email is sent.", "نموذج أولي: يُحفظ الطلب في هذا المتصفح ويظهر في لوحة المشرف العام. لا يُرسل أي بريد."],
     ["Un lien vers votre fiche Google, au bon moment. Sans récompense, comme l'exigent les règles de Google.", "A link to your Google listing at the right moment. No reward, as Google's rules require.", "رابط إلى صفحتك على Google في الوقت المناسب. بدون مكافأة، كما تشترط قواعد Google."],
     [AI + ", votre conseiller IA", AI + ", your AI adviser", AI + "، مستشارك الذكي"],
     ["Chaque semaine, il lit vos chiffres et vous dit quoi faire : qui relancer, quelle récompense ajuster, quand envoyer.", "Every week it reads your numbers and tells you what to do: who to remind, which reward to adjust, when to send.", "كل أسبوع يقرأ أرقامك ويخبرك بما يجب فعله: من تذكّر، أي مكافأة تعدّل، ومتى ترسل."],
@@ -385,7 +429,7 @@
 
   let lang = localStorage.getItem(KEY);
   if (!["fr", "en", "ar"].includes(lang)) lang = "fr";
-  const PUBLIC = ["site", "gallery", "legal"];
+  const PUBLIC = ["site", "gallery", "legal", "partners"];
   const active = () => lang !== "fr" && PUBLIC.includes(document.body.dataset.page);
 
   function t(fr) {

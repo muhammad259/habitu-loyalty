@@ -7,7 +7,7 @@
 (function () {
   const { icon, esc, num, walletCard } = UI;
   const S = () => Store.get();
-  const SRC = { nfc: ["nfc", "Vous avez touché la plaque NFC"], qr: ["qr", "Vous avez scanné le QR code"], ref: ["users", "Un ami vous a invité"], link: ["share", "Vous avez ouvert le lien du commerce"], demo: ["sparkles", "Carte de démonstration"] };
+  const SRC = { nfc: ["nfc", "Vous avez touché la plaque NFC"], qr: ["qr", "Vous avez scanné le QR code"], ref: ["users", "Un ami vous a invité"], link: ["share", "Vous avez ouvert le lien du commerce"], menu: ["book", "Vous venez du menu"], demo: ["sparkles", "Carte de démonstration"] };
   const months = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleDateString("fr-FR", { month: "long" }));
 
   function preview(name) {
@@ -21,7 +21,7 @@
     landing(p) {
       const b = S().business, g = S().program, st = g.type === "stamps", [ic, lbl] = SRC[p.src] || SRC.link;
       const rs = S().rewards.filter((r) => r.active).sort((a, x) => a.cost - x.cost).slice(0, 3);
-      const loc = S().locations.find((l) => l.nfcCode === p.loc || l.id === p.loc);
+      const loc = p.loc ? S().locations.find((l) => l.nfcCode === p.loc || l.id === p.loc) : null;
       return `<div class="jn-src rv">${icon(ic, 15)} <span>${lbl}${loc ? " · " + esc(loc.name) : ""}</span></div>
         <h1 class="jn-h rv">Rejoignez le club<br><span>${esc(b.name)}</span></h1>
         <div class="rv rv-scale jn-card">${walletCard(preview(), { qrSize: 70, noQr: true })}</div>
@@ -85,7 +85,7 @@
             bm: () => (!!f.bd.value !== !!f.bm.value ? "Choisissez le jour et le mois." : ""),
           });
           if (!ok) return;
-          const r = Store.addCustomer({ name: f.n.value, phone: f.p.value.trim(), email: f.e.value.trim(), consent: f.c.checked, birthday: f.bd.value ? `${f.bd.value}/${f.bm.value}` : null, source: p.src === "demo" ? "link" : p.src || "link" });
+          const r = Store.addCustomer({ name: f.n.value, phone: f.p.value.trim(), email: f.e.value.trim(), consent: f.c.checked, birthday: f.bd.value ? `${f.bd.value}/${f.bm.value}` : null, source: p.src === "demo" ? "link" : p.src || "link", location: p.loc ? (S().locations.find((l) => l.nfcCode === p.loc || l.id === p.loc) || {}).name : undefined });
           if (!r.ok) { const fl = f.p.closest(".field"); fl.classList.add("invalid"); fl.querySelector(".err").textContent = r.error + " Montrez-la en caisse pour la retrouver."; return; }
           if (p.ref && p.ref !== r.customer.code) Store.update(() => (Store.customer(r.customer.id).referredBy = p.ref));
           cust = Store.customer(r.customer.id);

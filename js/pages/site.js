@@ -323,7 +323,7 @@ window.Pages = window.Pages || {};
     return `<footer class="foot">
       <div class="container">
         <div class="foot-top"><div>${logo(true)}<p class="foot-tag">${CONFIG.brand.tagline}</p></div>
-          <nav class="foot-links"><a href="#/" data-scroll="fonctionnalites">Fonctionnalités</a><a href="#/" data-scroll="tarifs">Tarifs</a><a href="#/legal/about">À propos</a><a href="#/legal/guide">Guide</a><a href="#/cartes">Les commerces</a><a href="#/app/api">API</a><a href="#/login">Connexion</a></nav></div>
+          <nav class="foot-links"><a href="#/" data-scroll="fonctionnalites">Fonctionnalités</a><a href="#/" data-scroll="tarifs">Tarifs</a><a href="#/legal/about">À propos</a><a href="#/legal/guide">Guide</a><a href="#/cartes">Les commerces</a><a href="#/partenaires">Partenaires</a><a href="#/app/api">API</a><a href="#/login">Connexion</a></nav></div>
         <nav class="foot-legal"><a href="#/legal/privacy">Confidentialité</a><a href="#/legal/terms">Conditions générales de vente</a><a href="#/legal/notice">Mentions légales</a></nav>
         <nav class="foot-seo">${cats.map(([k, l]) => `<a href="#/cartes?cat=${k}">${l}</a>`).join("")}<a href="#/" data-scroll="tarifs">Plaque NFC au Maroc</a></nav>
         <div class="foot-bot"><span>© ${new Date().getFullYear()} ${B()} · Prototype de démonstration</span><span>Fait avec <span class="heart">♥</span> au Maroc</span></div>
@@ -482,7 +482,7 @@ window.Pages = window.Pages || {};
     root.querySelectorAll("[data-open-chat]").forEach((b) => (b.onclick = () => { const bb = root.querySelector(".chat-bubble"); if (bb && !root.querySelector(".chat.open")) bb.click(); }));
   }
   function protoNav() {
-    const items = [["#/", "Site vitrine", "home"], ["#/signup", "Inscription commerçant", "store"], ["#/login", "Connexion", "lock"], ["#/app", "Tableau de bord", "chart"], ["#/pos", "Caisse employé", "scan"], ["#/c/" + SEED.customers[0].code, "Carte client (mobile)", "wallet"], ["#/cartes", "Galerie de cartes", "card"], ["#/admin", "Super admin", "shield"]];
+    const items = [["#/", "Site vitrine", "home"], ["#/signup", "Inscription commerçant", "store"], ["#/login", "Connexion", "lock"], ["#/app", "Tableau de bord", "chart"], ["#/pos", "Caisse employé", "scan"], ["#/c/" + SEED.customers[0].code, "Carte client (mobile)", "wallet"], ["#/m/cafe-zellige", "Menu digital (client)", "book"], ["#/cartes", "Galerie de cartes", "card"], ["#/partenaires", "Programme partenaires", "users"], ["#/admin", "Super admin", "shield"]];
     return `<div class="proto-nav"><button class="pn-btn" aria-expanded="false">${icon("sparkles", 16)} <span>Parcours démo</span></button><div class="pn-menu" hidden><p class="tiny muted">Prototype interactif — données fictives</p>${items.map(([h, l, ic]) => `<a href="${h}">${icon(ic, 15)} ${l}</a>`).join("")}<button class="pn-reset">${icon("refresh", 14)} Réinitialiser les données démo</button></div></div>`;
   }
   function wireProto(pn) {

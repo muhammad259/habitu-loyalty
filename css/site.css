@@ -604,3 +604,27 @@ html[dir="rtl"] .faq-side .sec-head { text-align: right; }
 /* never allow sideways scrolling from slide-in animations */
 html, body { overflow-x: clip; }
 
+
+/* ---------- Partner programme page ---------- */
+.pt { padding: 50px 20px 90px; display: grid; gap: 64px; }
+.pt-h { font-size: clamp(32px, 4.4vw, 52px); text-align: center; margin: 0 0 26px; }
+.pt-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.pt-card { background: #fff; border-radius: 24px; padding: 24px; box-shadow: var(--sh-soft); display: grid; gap: 8px; align-content: start; position: relative; overflow: hidden; }
+.pt-card h3 { margin: 0; font-size: 19px; }
+.pt-card p { margin: 0; color: var(--ink-60); font-size: 14.5px; line-height: 1.55; }
+.pt-ico { width: 44px; height: 44px; border-radius: 14px; background: var(--orange-50); color: var(--orange); display: grid; place-items: center; }
+.pt-n { font-size: 44px; color: var(--orange); line-height: 1; }
+.pt-offer { display: grid; grid-template-columns: 1.4fr 1fr; gap: 28px; align-items: center; background: #fff; border-radius: 28px; padding: 34px; box-shadow: var(--sh-soft); }
+.pt-offer ul { list-style: none; padding: 0; margin: 0 0 14px; display: grid; gap: 12px; }
+.pt-offer li { display: flex; gap: 10px; align-items: flex-start; font-weight: 600; }
+.pt-offer li svg { flex: none; color: var(--orange); margin-top: 3px; }
+.pt-calc { background: var(--ink); color: #fff; border-radius: 24px; padding: 28px; display: grid; gap: 6px; text-align: center; }
+.pt-calc p { margin: 0; opacity: .75; }
+.pt-calc b { font-size: 48px; color: var(--orange); line-height: 1.1; }
+.pt-calc span { opacity: .75; font-size: 13px; }
+.pt-form { background: #fff; border-radius: 28px; padding: 34px; box-shadow: var(--sh-soft); max-width: 760px; width: 100%; margin: 0 auto; scroll-margin-top: 90px; }
+.pt-form .grid2 { gap: 0 16px; }
+.pt-ok { display: grid; justify-items: center; text-align: center; gap: 6px; padding: 10px 0; }
+.pt-ok h3 { margin: 6px 0 0; }
+@media (max-width: 860px) { .pt-grid { grid-template-columns: 1fr; } .pt-offer { grid-template-columns: 1fr; padding: 24px; } .pt-form { padding: 24px; } }
+@media (max-width: 560px) { .pt-form .grid2 { grid-template-columns: 1fr; } }

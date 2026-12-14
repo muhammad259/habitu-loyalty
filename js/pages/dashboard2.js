@@ -260,7 +260,7 @@
       ];
       return `<div class="ai-hero rv"><span class="ai-orb big">${icon("sparkles", 26)}</span><div><h2 class="display">Vos 4 actions de la semaine</h2><p>Calculées à partir des passages, récompenses et segments de votre programme.</p><span class="demo-flag">Analyse locale des données de démo — aucun service d'IA externe n'est connecté</span></div></div>
         <div class="ai-grid">${cards.map(([ic, t, d, cta, h], i) => `<div class="ai-card rv" style="--d:${i * .08}s"><span class="ai-n display">0${i + 1}</span><span class="ai-i">${icon(ic, 18)}</span><h3>${t}</h3><p>${d}</p><a class="btn btn-ink btn-sm" href="${h}">${cta} ${icon("arrow", 14, "ico-arrow")}</a></div>`).join("")}</div>
-        <div class="panel rv chat"><div class="panel-h"><h3>Posez une question à ${CONFIG.brand.ai}</h3></div><div class="chat-log" id="chat-log"><div class="msg bot">Bonjour ! Demandez-moi par exemple : « qui sont mes meilleurs clients ? », « quel est mon jour le plus calme ? » ou « combien de clients à relancer ? »</div></div>
+        <div class="panel rv ai-chat"><div class="panel-h"><h3>Posez une question à ${CONFIG.brand.ai}</h3></div><div class="chat-log" id="chat-log"><div class="msg bot">Bonjour ! Demandez-moi par exemple : « qui sont mes meilleurs clients ? », « quel est mon jour le plus calme ? » ou « combien de clients à relancer ? »</div></div>
           <form class="chat-in" id="chat-f"><input class="input" id="chat-q" placeholder="Votre question…" autocomplete="off"><button class="btn btn-orange">${icon("arrow", 16)}</button></form>
           <div class="row wrap" style="margin-top:10px">${["Mes meilleurs clients", "Jour le plus calme", "Clients à relancer", "Récompense la plus populaire"].map((x) => `<button class="chip" data-q="${x}">${x}</button>`).join("")}</div></div>`;
     },
@@ -386,6 +386,55 @@
   }
 
   /* =================== API =================== */
+  // Documentation shown under the sandbox. The base URL is a placeholder: no API is online yet.
+  const API_BASE = "https://api.habitu.demo/v1";
+  const WH_EVENTS = [["customer.created", "Nouveau client inscrit (QR, NFC, caisse, API)"], ["purchase.created", "Passage enregistré, points ou tampon crédités"], ["purchase.cancelled", "Passage annulé, points retirés"], ["reward.ready", "Le client a assez pour une récompense"], ["reward.redeemed", "Récompense utilisée en caisse"]];
+  function apiSamples() {
+    const code = (S().customers[0] || {}).code || "H-XXXXXX", body = `{"customer_code":"${code}","amount":120,"reference":"CMD-10482"}`;
+    return {
+      curl: `curl -X POST ${API_BASE}/purchases \\\n  -H "Authorization: Bearer $HABITU_API_KEY" \\\n  -H "Idempotency-Key: CMD-10482" \\\n  -H "Content-Type: application/json" \\\n  -d '${body}'`,
+      node: `// Côté serveur uniquement : la clé ne doit jamais être dans le navigateur.\nconst res = await fetch("${API_BASE}/purchases", {\n  method: "POST",\n  headers: {\n    Authorization: \`Bearer \${process.env.HABITU_API_KEY}\`,\n    "Idempotency-Key": "CMD-10482",\n    "Content-Type": "application/json",\n  },\n  body: JSON.stringify({ customer_code: "${code}", amount: 120, reference: "CMD-10482" }),\n});\nconst data = await res.json();`,
+      php: `$ch = curl_init("${API_BASE}/purchases");\ncurl_setopt_array($ch, [\n  CURLOPT_POST => true,\n  CURLOPT_RETURNTRANSFER => true,\n  CURLOPT_HTTPHEADER => [\n    "Authorization: Bearer " . getenv("HABITU_API_KEY"),\n    "Idempotency-Key: CMD-10482",\n    "Content-Type: application/json",\n  ],\n  CURLOPT_POSTFIELDS => '${body}',\n]);\n$data = json_decode(curl_exec($ch), true);`,
+    };
+  }
+  function apiDocs() {
+    const wh = S().business.webhooks || { url: "", events: {} };
+    const eps = [["GET", "/customers/{code}", "Lire un client : solde, visites, lien de la carte"], ["POST", "/customers", "Créer un client (nom, téléphone, consentement marketing)"], ["POST", "/purchases", "Enregistrer un achat : crédite les points ou le tampon"], ["POST", "/purchases/{ref}/cancel", "Annuler un achat (remboursement)"], ["POST", "/redemptions", "Utiliser une récompense"], ["GET", "/rewards", "Lister les récompenses actives"], ["GET", "/transactions?since=…", "Historique des mouvements, paginé"]];
+    const errs = [["400", "invalid_json", "Corps de requête illisible"], ["401", "unauthorized", "Clé absente, fausse ou révoquée"], ["404", "customer_not_found", "Aucun client avec ce code"], ["409", "duplicate_reference", "Référence déjà utilisée : l'achat n'est pas compté deux fois"], ["422", "validation_error / insufficient_balance", "Donnée invalide ou solde insuffisant"], ["429", "rate_limited", "Plus de 120 requêtes par minute"]];
+    return `<div class="grid-1-1"><div class="panel rv"><div class="panel-h"><div><h3>Démarrage rapide</h3><p class="tiny muted">Exemple : enregistrer un achat depuis votre logiciel de caisse ou votre site.</p></div></div>
+        <div class="kv" style="margin-bottom:12px"><span>Adresse de base</span><b class="mono tiny">${API_BASE}</b><span>Format</span><b>JSON, UTF-8</b><span>Authentification</span><b class="mono tiny">Authorization: Bearer &lt;clé&gt;</b></div>
+        <p class="alert alert-info tiny" style="margin:0 0 12px">${icon("shield", 13)} Adresse de démonstration : l'API n'est pas encore en ligne. Le bac à sable ci-dessus simule les réponses avec les données de démo.</p>
+        <div class="tabs" id="qs-tabs" role="tablist"><button class="on" data-l="curl" role="tab">cURL</button><button data-l="node" role="tab">Node.js</button><button data-l="php" role="tab">PHP</button></div>
+        <pre class="code-out" id="qs-code" style="margin-top:10px"></pre><button class="btn btn-soft btn-sm" id="qs-copy" style="margin-top:8px">${icon("copy", 14)} Copier l'exemple</button></div>
+      <div class="panel rv"><div class="panel-h"><div><h3>Webhooks</h3><p class="tiny muted">Recevez un appel sur votre serveur à chaque événement. Chaque appel est signé (en-tête <span class="mono">Habitu-Signature</span>, HMAC SHA-256) et réessayé pendant 24 h en cas d'échec.</p></div></div>
+        <form id="wh-f" novalidate><div class="field"><label for="wh-url">URL de réception</label><input class="input" id="wh-url" name="u" type="url" placeholder="https://votre-site.ma/webhooks/habitu" value="${esc(wh.url)}"><span class="err"></span></div>
+          ${WH_EVENTS.map(([e, d]) => `<label class="auto-row" style="cursor:pointer"><div class="grow"><b class="mono tiny">${e}</b><p class="tiny muted" style="margin:0">${d}</p></div><span class="switch"><input type="checkbox" name="ev" value="${e}" ${wh.events[e] ? "checked" : ""}><span></span></span></label>`).join("")}
+          <div class="row wrap" style="margin-top:12px"><button class="btn btn-orange btn-sm">Enregistrer</button><button type="button" class="btn btn-soft btn-sm" id="wh-test">${icon("bolt", 14)} Voir un appel test</button></div></form>
+        <pre class="code-out" id="wh-out" hidden style="margin-top:12px"></pre></div></div>
+      <div class="grid-1-1"><div class="panel rv"><h3>Points d'accès</h3><div class="table-wrap"><table class="table"><thead><tr><th>Méthode</th><th>Chemin</th><th class="hide-sm">Rôle</th></tr></thead><tbody>${eps.map(([m, p, d]) => `<tr><td><span class="chip ${m === "GET" ? "chip-blue" : "chip-green"} mono">${m}</span></td><td class="mono tiny">${esc(p)}</td><td class="hide-sm tiny">${d}</td></tr>`).join("")}</tbody></table></div></div>
+        <div class="panel rv"><h3>Codes d'erreur</h3><div class="table-wrap"><table class="table"><thead><tr><th>HTTP</th><th>Code</th><th class="hide-sm">Signification</th></tr></thead><tbody>${errs.map(([h, c, d]) => `<tr><td><b>${h}</b></td><td class="mono tiny">${c}</td><td class="hide-sm tiny">${d}</td></tr>`).join("")}</tbody></table></div>
+          <p class="tiny muted" style="margin-top:10px">Chaque erreur renvoie <span class="mono">{"error": {"code", "message"}}</span>. Renvoyer une requête avec la même <span class="mono">Idempotency-Key</span> ne crée jamais de doublon.</p></div></div>`;
+  }
+  function wireApiDocs(root) {
+    const smp = apiSamples(), out = root.querySelector("#qs-code"); let cur = "curl";
+    const show = (l) => { cur = l; out.textContent = smp[l]; root.querySelectorAll("#qs-tabs button").forEach((b) => { b.classList.toggle("on", b.dataset.l === l); b.setAttribute("aria-selected", String(b.dataset.l === l)); }); };
+    root.querySelectorAll("#qs-tabs button").forEach((b) => (b.onclick = () => show(b.dataset.l))); show("curl");
+    root.querySelector("#qs-copy").onclick = async () => { try { await navigator.clipboard.writeText(smp[cur]); UI.toast("Exemple copié", "", "success"); } catch (e) { UI.toast("Copie impossible", "Sélectionnez le texte manuellement.", "error"); } };
+    const f = root.querySelector("#wh-f");
+    f.onsubmit = (e) => {
+      e.preventDefault();
+      if (!UI.validate(f, { u: (v) => (!v ? "" : !/^https:\/\/[^\s/]+\.[^\s]+/.test(v) ? "Une adresse https:// complète est obligatoire." : "") })) return;
+      const events = {}; f.querySelectorAll("[name=ev]").forEach((x) => (events[x.value] = x.checked));
+      Store.update((s) => (s.business.webhooks = { url: f.u.value.trim(), events }));
+      UI.toast("Webhooks enregistrés (simulation)", f.u.value ? "Aucun appel réel n'est envoyé depuis le prototype." : "Aucune URL : les webhooks sont désactivés.", "success");
+    };
+    root.querySelector("#wh-test").onclick = () => {
+      const c = S().customers[0] || {}, o = root.querySelector("#wh-out");
+      const payload = { id: "evt_" + Date.now().toString(36), type: "purchase.created", created: new Date().toISOString(), data: { customer_code: c.code, amount: 120, points: S().program.type === "stamps" ? 1 : Math.floor(120 / S().program.earnPer) * S().program.earnRate, balance: c.points, reference: "CMD-10482" } };
+      o.hidden = false; o.textContent = `POST ${f.u.value || "https://votre-site.ma/webhooks/habitu"}\nHabitu-Signature: t=${Math.floor(Date.now() / 1000)},v1=…\nContent-Type: application/json\n\n${JSON.stringify(payload, null, 2)}\n\n// Simulation : aucun appel n'est envoyé.`;
+    };
+  }
+
   D.api = {
     title: "API & intégrations",
     render() {
@@ -396,11 +445,13 @@
         <div class="panel rv"><div class="panel-h"><div><h3>Bac à sable</h3><p class="tiny muted">Testez l'API contre les données de démo (exécuté localement dans le navigateur, aucun serveur).</p></div></div>
           <div class="sandbox"><div><div class="row wrap"><select class="select sm" id="sb-ep"><option value="get">GET /v1/customers/{code}</option><option value="create">POST /v1/customers</option><option value="purchase">POST /v1/purchases</option><option value="redeem">POST /v1/redemptions</option><option value="cancel">POST /v1/purchases/{ref}/cancel</option></select><button class="btn btn-orange btn-sm" id="sb-run">${icon("bolt", 14)} Envoyer</button></div>
             <textarea class="textarea mono code-in" id="sb-body" spellcheck="false"></textarea><p class="tiny muted">En-têtes : <span class="mono">Authorization: Bearer hb_live_…</span> · <span class="mono">Idempotency-Key</span> obligatoire sur les POST · 120 requêtes / min.</p></div>
-            <pre class="code-out" id="sb-out">// La réponse apparaîtra ici</pre></div></div>`;
+            <pre class="code-out" id="sb-out">// La réponse apparaîtra ici</pre></div></div>
+        ${apiDocs()}`;
     },
     mount(root) {
       const c0 = S().customers[0];
-      const tpl = { get: `{ "code": "${c0.code}" }`, create: `{\n  "name": "Amina Tazi",\n  "phone": "+212612345678",\n  "marketing_consent": true\n}`, purchase: `{\n  "customer_code": "${c0.code}",\n  "amount": 120,\n  "reference": "CMD-${Math.floor(Math.random() * 9e4 + 1e4)}"\n}`, redeem: `{\n  "customer_code": "${c0.code}",\n  "reward_id": "rw_1"\n}`, cancel: `{ "reference": "${(S().transactions.find((t) => t.type === "earn" && !t.refunded) || {}).ref}" }` };
+      const tpl = { get: `{ "code": "${c0.code}" }`, create: `{\n  "name": "Amina Tazi",\n  "phone": "+212612345678",\n  "marketing_consent": true\n}`, purchase: `{\n  "customer_code": "${c0.code}",\n  "amount": 120,\n  "reference": "CMD-${Math.floor(Math.random() * 9e4 + 1e4)}"\n}`, redeem: `{\n  "customer_code": "${c0.code}",\n  "reward_id": "${(S().rewards[0] || {}).id}"\n}`, cancel: `{ "reference": "${(S().transactions.find((t) => t.type === "earn" && !t.refunded) || {}).ref}" }` };
+      wireApiDocs(root);
       const ep = root.querySelector("#sb-ep"), body = root.querySelector("#sb-body"), out = root.querySelector("#sb-out");
       ep.onchange = () => (body.value = tpl[ep.value]); body.value = tpl.get;
       const show = (code, obj) => { out.innerHTML = `<span class="${code < 300 ? "pos" : "neg"}">HTTP ${code}</span>\n` + esc(JSON.stringify(obj, null, 2)); out.classList.remove("flash"); void out.offsetWidth; out.classList.add("flash"); };

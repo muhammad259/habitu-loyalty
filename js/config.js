@@ -32,6 +32,8 @@ window.CONFIG = {
     ],
     nfcPlate: 150,
   },
+  // Partner / reseller programme. Example terms, to be confirmed by the client.
+  partners: { commission: 20, months: 12, nfcDiscount: 30 },
   categories: [
     { id: "restaurant", label: "Restaurant & snack", emoji: "🍔" },
     { id: "cafe", label: "Café & coffee shop", emoji: "☕" },

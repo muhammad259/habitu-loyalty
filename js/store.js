@@ -7,8 +7,8 @@
    in production these rules live server-side (DB transactions + RLS).
    ============================================================ */
 (function () {
-  const KEY = "habitu_proto_v2";
-  try { localStorage.removeItem("habitu_proto_v1"); } catch (e) {}
+  const KEY = "habitu_proto_v3";
+  try { localStorage.removeItem("habitu_proto_v1"); localStorage.removeItem("habitu_proto_v2"); } catch (e) {}
   const clone = (o) => JSON.parse(JSON.stringify(o));
   // Everything that belongs to one business (tenant). The other tenants are parked in S.tenants.
   const TENANT_KEYS = ["business", "locations", "staff", "program", "rewards", "customers", "transactions", "campaigns", "automations", "apiKeys", "invoices", "usedRefs", "queue"];

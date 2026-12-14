@@ -16,7 +16,24 @@
   const last = ["B.", "E.", "A.", "L.", "M.", "T.", "K.", "R.", "H.", "S.", "Z.", "O.", "F.", "N."];
 
   /* ---------- The logged-in demo tenant ---------- */
+  // Digital menu items: { id, cat, name, desc, price (DH), on (available today), tag }
+  let miN = 0;
+  const mi = (cat, list) => list.map(([name, desc, price, tag]) => ({ id: "m_" + ++miN, cat, name, desc, price, on: true, tag: tag || "" }));
+  const zelligeMenu = [
+    ...mi("Boissons chaudes", [["Espresso", "Café serré, torréfaction locale", 12], ["Nous-nous", "Moitié café, moitié lait, servi en verre", 15, "Populaire"], ["Cappuccino", "Espresso, lait mousseux, cacao", 20], ["Latte caramel", "Espresso, lait, caramel maison", 24, "Nouveau"], ["Thé à la menthe", "Thé vert, menthe fraîche, servi en théière", 14]]),
+    ...mi("Boissons fraîches", [["Jus d'orange pressé", "Oranges du jour", 18], ["Avocat-amande", "Avocat, lait, amandes, miel", 28, "Populaire"], ["Limonade maison", "Citron, menthe, eau pétillante", 20]]),
+    ...mi("Pâtisseries", [["Msemen au miel", "Crêpe feuilletée, miel, beurre", 10], ["Cornes de gazelle (×2)", "Pâte d'amande, fleur d'oranger", 14], ["Croissant", "Pur beurre", 9], ["Cheesecake", "Coulis de fruits rouges", 32]]),
+    ...mi("Petit-déjeuner", [["Petit-déjeuner beldi", "Msemen, baghrir, amlou, olives, œuf, boisson chaude, jus", 45, "Populaire"], ["Petit-déjeuner continental", "Viennoiserie, pain, beurre, confiture, boisson chaude, jus", 38]]),
+  ];
+  zelligeMenu.find((x) => x.name === "Cheesecake").on = false;
+  const barberMenu = [
+    ...mi("Coupes", [["Coupe homme", "Shampoing, coupe, coiffage", 70, "Populaire"], ["Coupe + barbe", "Coupe complète et taille de barbe", 110], ["Coupe enfant", "Moins de 12 ans", 50]]),
+    ...mi("Barbe", [["Taille de barbe", "Contours à la lame, huile", 50], ["Rasage traditionnel", "Serviette chaude, rasoir, baume", 70, "Nouveau"]]),
+    ...mi("Soins", [["Soin visage", "Nettoyage, gommage, masque", 120], ["Coloration", "Cheveux ou barbe", 150]]),
+  ];
+
   const business = {
+    menu: zelligeMenu,
     id: "biz_zellige",
     name: "Café Zellige",
     category: "cafe",
@@ -168,7 +185,7 @@
   barberGen.transactions.forEach((t) => { if (t.type === "redeem") { const r = barberRewards.find((x) => x.title === t.note); if (r) r.redeemed++; } });
   barberGen.transactions.sort((a, b) => b.at - a.at);
   const barber = {
-    business: { id: "biz_barber", name: "Atlas Barber Club", category: "barber", city: "Rabat", color: "#1C1B1A", accent: "#E9C46A", logo: "AB", email: "contact@atlas-barber.demo", phone: "+212 5 37 00 00 00", address: "7 avenue de France, Agdal, Rabat", owner: "Nadia El Amrani", plan: { status: "active", period: "monthly", locations: 1, renews: NOW + 18 * DAY, emailPack: "" }, googleReviewUrl: "https://g.page/r/demo-atlas-barber/review", createdAt: NOW - 120 * DAY, setup: null },
+    business: { menu: barberMenu, id: "biz_barber", name: "Atlas Barber Club", category: "barber", city: "Rabat", color: "#1C1B1A", accent: "#E9C46A", logo: "AB", email: "contact@atlas-barber.demo", phone: "+212 5 37 00 00 00", address: "7 avenue de France, Agdal, Rabat", owner: "Nadia El Amrani", plan: { status: "active", period: "monthly", locations: 1, renews: NOW + 18 * DAY, emailPack: "" }, googleReviewUrl: "https://g.page/r/demo-atlas-barber/review", createdAt: NOW - 120 * DAY, setup: null },
     locations: [{ id: "loc_agdal", name: "Agdal", address: "7 avenue de France, Rabat", staff: 3, active: true, nfc: true, nfcCode: "atlas-agdal", nfcWritten: NOW - 100 * DAY }],
     staff: [
       { id: "sb_1", name: "Nadia El Amrani", email: "nadia@cafe-zellige.demo", role: "owner", location: "Toutes", status: "active", pin: "••••", lastSeen: NOW - 26 * 3600e3, avatar: "NA" },
@@ -226,6 +243,20 @@
     { at: NOW - 50 * 3600e3, who: "support@habitu", what: "Accès lecture accordé (ticket T-1036)", target: "Atlas Barber Club" },
   ];
 
+  /* ---------- Partner / reseller programme (fictitious) ---------- */
+  const partners = [
+    { id: "pa_1", name: "Atlas Digital", type: "agency", city: "Casablanca", contact: "Omar Bennani", email: "omar@atlas-digital.demo", since: NOW - 210 * DAY, status: "active", clients: ["Burger Médina", "Tacos Corner", "Sushi Kaze", "Poke Bowl Tanger"] },
+    { id: "pa_2", name: "Caisse Pro Maroc", type: "pos", city: "Rabat", contact: "Salma Idrissi", email: "salma@caissepro.demo", since: NOW - 140 * DAY, status: "active", clients: ["Pizza Napoli Rabat", "Fit Club Agdal", "Boulangerie Amandine"] },
+    { id: "pa_3", name: "Hicham Ouali (freelance)", type: "consultant", city: "Marrakech", contact: "Hicham Ouali", email: "hicham@ouali.demo", since: NOW - 45 * DAY, status: "active", clients: ["Juice Bar Riad"] },
+  ];
+  // Give each partner paying businesses from the platform list (not the two full demo businesses).
+  const paying = platformBusinesses.filter((b, i) => i > 2 && b.period && b.status === "active").map((b) => b.name);
+  partners[0].clients = paying.slice(0, 4); partners[1].clients = paying.slice(4, 7); partners[2].clients = paying.slice(7, 8);
+  const partnerApps = [
+    { id: "pq_1", name: "Studio Web Tanger", type: "agency", city: "Tanger", contact: "Leila Amrani", email: "leila@studioweb.demo", network: "10 à 50", at: NOW - 20 * 3600e3, status: "pending" },
+    { id: "pq_2", name: "Comptabilité Benjelloun", type: "consultant", city: "Fès", contact: "Karim Benjelloun", email: "karim@benjelloun.demo", network: "50 et +", at: NOW - 3 * DAY, status: "pending" },
+  ];
+
   const apiKeys = [
     { id: "key_1", name: "Caisse Sunmi — Maârif", prefix: "hb_live_7Qx2", created: NOW - 80 * DAY, lastUsed: NOW - 25 * 60e3, status: "active" },
     { id: "key_2", name: "Site de commande", prefix: "hb_live_k91L", created: NOW - 30 * DAY, lastUsed: NOW - 2 * DAY, status: "active" },
@@ -241,6 +272,6 @@
     { id: "FAC-2026-0291", date: NOW - 1 * DAY, label: "Pack +10 000 emails", amount: 200, status: "due" },
   ];
 
-  window.SEED = { business, locations, staff, program, rewards, customers, transactions, campaigns, automations, showcase, platformBusinesses, tickets, audit, apiKeys, invoices, NOW, DAY, tenantId: "biz_zellige", tenants: { biz_barber: barber } };
+  window.SEED = { business, locations, staff, program, rewards, customers, transactions, campaigns, automations, showcase, platformBusinesses, tickets, audit, partners, partnerApps, apiKeys, invoices, NOW, DAY, tenantId: "biz_zellige", tenants: { biz_barber: barber } };
   window.makeCode = code;
 })();

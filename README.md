@@ -30,7 +30,7 @@ Wallet-card photos are free-licence Unsplash photos, loaded from `images.unsplas
 The floating WhatsApp / Instagram / Email button opens the real apps once `CONFIG.brand.contact` in `js/config.js` is filled in (WhatsApp number in international format, Instagram handle, email). Left empty, the buttons only say the channel isn't configured.
 
 ## What is simulated (nothing external is connected)
-Data lives in `localStorage` (key `habitu_proto_v1`). QR scanning, Apple/Google Wallet passes, emails/push, payments, NFC orders, OAuth sign-in, Google reviews and the "Habi" AI are all visual simulations and labelled as such in the UI. Habi's advice is computed locally from the demo data.
+Data lives in `localStorage` (key `habitu_proto_v3`). QR scanning, Apple/Google Wallet passes, emails/push, payments, NFC orders, OAuth sign-in, Google reviews and the "Habi" AI are all visual simulations and labelled as such in the UI. Habi's advice is computed locally from the demo data.
 
 Business rules that are enforced (in `js/store.js`): every points change is a transaction, a ticket reference can't be credited twice, balances never go below zero, corrections need a reason, and refunds reverse points (minus any already spent).
 
